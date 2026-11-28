@@ -14048,7 +14048,8 @@ var WEPL = [
 	"hole",
 	"sniper",
 	"shield",
-	"paint"
+	"paint",
+	"watch"
 ];
 var DANCES = [
 	3,
@@ -14157,7 +14158,8 @@ var WK = {
 	hole: 8,
 	sniper: 10,
 	shield: 11,
-	paint: 12
+	paint: 12,
+	watch: 13
 };
 var KW = {
 	1: "shark",
@@ -14169,7 +14171,8 @@ var KW = {
 	8: "hole",
 	10: "sniper",
 	11: "shield",
-	12: "paint"
+	12: "paint",
+	13: "watch"
 };
 var WN = {
 	shark: "Shark Gun",
@@ -14180,14 +14183,16 @@ var WN = {
 	banana: "Banana Peel",
 	hole: "Black Hole Blaster",
 	sniper: "Sniper Rifle",
-	shield: "Riot Shield",
-	paint: "Paint Gun"
+	shield: "Bubble Shield",
+	paint: "Paint Gun",
+	watch: "Ghost Watch"
 };
 var WI = {
 	hole: "⚫",
 	sniper: "🎯",
 	shield: "🛡️",
 	paint: "🎨",
+	watch: "⌚",
 	bomb: "💣",
 	banana: "🍌",
 	hook: "🪝",
@@ -14204,7 +14209,8 @@ var WCD = {
 	hole: 250,
 	sniper: 1500,
 	shield: 0,
-	paint: 700
+	paint: 700,
+	watch: 1000
 };
 var WAM = {
 	shark: 5,
@@ -14216,7 +14222,8 @@ var WAM = {
 	hole: 1,
 	sniper: 3,
 	shield: 4,
-	paint: 3
+	paint: 3,
+	watch: 1
 };
 var ATK = {
 	l: [16, 8.5],
@@ -52291,9 +52298,18 @@ function wpModel(k) {
 		bg.rotation.set(0, Math.PI / 2, 0);
 		g.add(bg);
 	} else if (k === "shield") {
-		add(new BoxGeometry(1.5, 1.8, .14), M("#38bdf8", .25, .7), 0, 0, 0);
-		add(new BoxGeometry(1.3, 1.6, .05), M("#e2e8f0", .3, .6), 0, 0, .09);
-		add(new CylinderGeometry(.22, .22, .12, 14), M("#facc15", .3, .8), 0, 0, .15).rotation.x = Math.PI / 2;
+		const bub = new Mesh(new SphereGeometry(1.55, 28, 20), new MeshBasicMaterial({ color: "#38bdf8", transparent: true, opacity: .2, depthWrite: false, side: 2 }));
+		bub.position.y = 1.4;
+		g.add(bub);
+		const cage = new Mesh(new IcosahedronGeometry(1.58, 1), new MeshBasicMaterial({ color: "#bae6fd", wireframe: true, transparent: true, opacity: .3, depthWrite: false }));
+		cage.position.y = 1.4;
+		g.add(cage);
+	} else if (k === "watch") {
+		add(new TorusGeometry(.17, .05, 8, 18), M("#1f2937", .6, .1), 0, .02, 0, false).rotation.x = Math.PI / 2;
+		add(new CylinderGeometry(.15, .15, .07, 16), M("#e2e8f0", .2, .9), 0, .02, .2).rotation.x = Math.PI / 2;
+		add(new CylinderGeometry(.115, .115, .03, 16), M("#38bdf8", .2, .3, "#22d3ee"), 0, .02, .245, false).rotation.x = Math.PI / 2;
+		add(new BoxGeometry(.03, .09, .02), M("#ffffff", .3, .2), 0, .04, .27, false);
+		add(new BoxGeometry(.05, .04, .05), M("#fbbf24", .3, .8), .17, .02, .2, false);
 	} else if (k === "paint") {
 		add(new CylinderGeometry(.07, .09, .8, 10), M("#7c3aed", .3, .4), 0, -.55, 0);
 		add(new SphereGeometry(.22, 10, 8), M("#f472b6", .3, .1), 0, -.15, .14);
@@ -52636,6 +52652,59 @@ function mkCharacter(o) {
 		w.rotation.y = s * .45;
 		return [w, s];
 	});
+	g.zParts = [];
+	g.zOn = false;
+	g.zSkin = [[fur, "#6f9a4a", .6], [furD, "#46662d", .6], [cream, "#b9cf8a", .75], [white, "#c4d6a0", .7], [pants, "#3a3a2c", .8]];
+	if (limb !== fur) g.zSkin.push([limb, "#4d6b34", .55]);
+	g.zSkin.forEach((e) => e.push(e[0].color.clone()));
+	{
+		const zm = (c, em, ei = 1) => new MeshStandardMaterial({ color: c, roughness: .6, metalness: .02, emissive: em || "#000000", emissiveIntensity: em ? ei : 0 });
+		const zadd = (geo, mat, x, y, z, p, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+			const m = new Mesh(geo, mat);
+			m.position.set(x, y, z);
+			m.rotation.set(rx, ry, rz);
+			m.scale.set(sx, sy, sz);
+			m.visible = false;
+			p.add(m);
+			g.zParts.push(m);
+			return m;
+		};
+		const dark = zm("#7f1d1d"), blood = zm("#b91c1c"), bone = zm("#e7e0c9"), brain = zm("#e58aa6"), thread = zm("#1c1917"), eyeS = zm("#d9f99d", "#84cc16", .5), eyeP = zm("#ff2a2a", "#ff1111", 1.6), bag = zm("#3b2f4a"), rag = zm("#4a5a2c");
+		[-1, 1].forEach((s) => {
+			zadd(new SphereGeometry(.165, 14, 10), eyeS, s * .2, .1, .385, h);
+			zadd(new SphereGeometry(.085, 10, 8), eyeP, s * .2, .09, .5, h);
+			zadd(new SphereGeometry(.13, 10, 8), bag, s * .2, -.02, .42, h, 0, 0, 0, 1.1, .4, .6);
+		});
+		zadd(new BoxGeometry(.36, .035, .035), thread, .02, .4, .3, h, -.7, 0, -.35);
+		for (let i = -2; i <= 2; i++) {
+			const x = .02 + i * .075 * .94, y = .4 - i * .075 * .34;
+			zadd(new BoxGeometry(.03, .13, .03), thread, x, y, Math.sqrt(Math.max(.01, .25 - x * x - y * y)), h, -.7, 0, -.35);
+		}
+		zadd(new SphereGeometry(.14, 10, 8), dark, .22, .44, 0, h, 0, 0, 0, 1, .7, 1);
+		[[.5, .85, 0, .1], [.25, .9, -.3, .09], [.7, .6, .1, .08]].forEach(([x, y, z, r]) => {
+			const l = Math.hypot(x, y, z) / .52;
+			zadd(new SphereGeometry(r, 10, 8), brain, x / l, y / l, z / l, h);
+		});
+		zadd(new SphereGeometry(.06, 8, 6), blood, -.3, -.02, .38, h, 0, 0, 0, 1, 1.8, .4);
+		zadd(new SphereGeometry(.05, 8, 6), blood, .32, -.1, .33, h, 0, 0, 0, 1, 1.4, .4);
+		zadd(new BoxGeometry(.04, .2, .03), blood, .08, -.3, .45, h);
+		zadd(new BoxGeometry(.36, .42, .05), dark, .05, 1.35, .395, body);
+		[1.22, 1.34, 1.46].forEach((y, i) => zadd(new BoxGeometry(.3, .035, .05), bone, .05, y, .43, body, 0, 0, (i - 1) * .1));
+		zadd(new SphereGeometry(.13, 10, 8), blood, -.15, 1.55, .36, body, 0, 0, 0, 1.4, 1.2, .35);
+		zadd(new SphereGeometry(.15, 10, 8), blood, .1, 1.2, -.36, body, 0, 0, 0, 1.4, 1.2, .35);
+		for (let i = 0; i < 8; i++) {
+			const a = i / 8 * Math.PI * 2;
+			zadd(new BoxGeometry(.1, .14 + i % 3 * .06, .025), rag, Math.sin(a) * .36, .76, Math.cos(a) * .36, body, .15, a, (i % 2 ? .12 : -.12));
+		}
+		zadd(new SphereGeometry(.12, 10, 8), dark, 0, -.42, .07, g.A[0], 0, 0, 0, 1, .7, .8);
+		zadd(new CylinderGeometry(.03, .03, .3, 6), bone, .05, -.5, .08, g.A[0], .3, 0, .4);
+		zadd(new SphereGeometry(.09, 10, 8), blood, 0, -.55, .1, g.A[1], 0, 0, 0, 1, 1.2, .7);
+		zadd(new BoxGeometry(.08, .2, .02), rag, .13, -.25, 0, g.A[1], 0, 0, .15);
+		zadd(new SphereGeometry(.11, 10, 8), dark, .12, -.4, .1, g.L[1], 0, 0, 0, 1, 1.2, .5);
+		zadd(new CylinderGeometry(.03, .03, .26, 6), bone, .1, -.5, .12, g.L[1], .2, 0, -.3);
+		zadd(new BoxGeometry(.08, .22, .02), rag, -.12, -.55, .12, g.L[0], 0, 0, .12);
+		zadd(new BoxGeometry(.07, .18, .02), rag, -.02, -.5, .14, g.L[0], 0, 0, -.1);
+	}
 	const koStars = new Group();
 	koStars.position.set(0, 3.05, 0);
 	koStars.visible = false;
@@ -52730,12 +52799,13 @@ function mkCharacter(o) {
 		"hole",
 		"sniper",
 		"paint",
-		"shield"
+		"shield",
+		"watch"
 	]) {
 		const m = wpModel(k);
 		m.visible = false;
 		if (k === "shield") {
-			m.position.set(0, 1.35, .85);
+			m.position.set(0, 0, 0);
 			g.add(m);
 		} else {
 			m.position.y = -.72;
@@ -52744,6 +52814,55 @@ function mkCharacter(o) {
 		g.wm[k] = m;
 	}
 	return g;
+}
+var ZCOL = new Color();
+function setZombieLook(g, on) {
+	if (!g || !g.zParts) return;
+	g.zOn = !!on;
+	g.zParts.forEach((m) => {
+		m.visible = !!on;
+	});
+	for (const [mat, hex, amt, orig] of g.zSkin) {
+		if (on) mat.color.copy(orig).lerp(ZCOL.set(hex), amt);
+		else mat.color.copy(orig);
+	}
+	if (on) g.sh.color.set(g.base).lerp(ZCOL.set("#4d5a2b"), .55);
+	else g.sh.color.set(g.base);
+}
+function setGhostLook(g, on) {
+	if (!!g.ghost === !!on) return;
+	g.ghost = !!on;
+	g.traverse((o) => {
+		if (!o.isMesh || o === g.contactShadow || o === g.dot) return;
+		if (o.material === OLM) {
+			o.visible = !on;
+			return;
+		}
+		for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+			if (!m) continue;
+			if (on) {
+				if (m.userData.gO) continue;
+				m.userData.gO = { t: m.transparent, o: m.opacity, d: m.depthWrite, e: m.emissive ? m.emissive.getHex() : null, i: m.emissiveIntensity };
+				m.transparent = true;
+				m.opacity = m.opacity * .36;
+				m.depthWrite = false;
+				if (m.emissive) {
+					m.emissive.set("#67e8f9");
+					m.emissiveIntensity = .45;
+				}
+			} else if (m.userData.gO) {
+				const r = m.userData.gO;
+				m.transparent = r.t;
+				m.opacity = r.o;
+				m.depthWrite = r.d;
+				if (m.emissive && r.e !== null) {
+					m.emissive.setHex(r.e);
+					m.emissiveIntensity = r.i;
+				}
+				delete m.userData.gO;
+			}
+		}
+	});
 }
 function setWeaponOnCharacter(g, k) {
 	const nk = k || null;
@@ -52996,6 +53115,13 @@ function animateCharacter(g, a, t, pr = .5) {
 		g.head.position.y -= .05;
 		g.head.rotation.x = Math.max(-.55, Math.min(.55, g.head.rotation.x));
 		g.head.rotation.z = Math.max(-.6, Math.min(.6, g.head.rotation.z));
+	}
+	if (g.zOn && (a === 0 || a === 1)) {
+		const zs = Math.sin(t * (a === 1 ? 7 : 2.2));
+		g.A[0].rotation.set(-1.45 + zs * .08, 0, -.12);
+		g.A[1].rotation.set(-1.3 - zs * .08, 0, .12);
+		g.head.rotation.set(.18, 0, .3 + zs * .05);
+		g.body.rotation.x = .12;
 	}
 	return y;
 }
@@ -54752,8 +54878,8 @@ function buildWorlds(scene) {
 		const markers = [[8.5, 8.5], [-8.5, 8.5], [8.5, -8.5], [-8.5, -8.5], [0, 0]];
 		const floorTex = T512((c) => {
 			const gr = c.createRadialGradient(256, 256, 20, 256, 256, 256);
-			gr.addColorStop(0, "#8b5cf6");
-			gr.addColorStop(1, "#4c1d95");
+			gr.addColorStop(0, "#3b82f6");
+			gr.addColorStop(1, "#1e3a8a");
 			c.fillStyle = gr;
 			c.fillRect(0, 0, 512, 512);
 			c.strokeStyle = "rgba(255,255,255,.16)";
@@ -54763,7 +54889,7 @@ function buildWorlds(scene) {
 				c.arc(256, 256, r * S, 0, 7);
 				c.stroke();
 			}
-			c.strokeStyle = "#f0abfc";
+			c.strokeStyle = "#bfdbfe";
 			c.lineWidth = 9;
 			c.beginPath();
 			c.arc(256, 256, 16.5 * S, 0, 7);
@@ -54819,13 +54945,14 @@ function buildWorlds(scene) {
 			for (let k = 0; k < n; k++) {
 				const zl = -R + (k + .5) * d;
 				const hw = Math.sqrt(Math.max(.2, R * R - zl * zl));
-				const s = slab(g, cx, top, cz + zl, hw * 2, d - .04, void 0, "#1e1b4b", "#8b5cf6");
+				const s = slab(g, cx, top, cz + zl, hw * 2, d - .04, void 0, "#0b1a3d", "#3b82f6");
 				s.m.material = hidMat;
 				s.m.castShadow = false;
 				const rec = { s, baseTop: top, baseY: s.m.position.y, idx: ti++, map: "arena15", pad, deps: [] };
 				checkerTiles.push(rec);
 				if (!first) first = rec;
 				if (pad) {
+					s.snap = true;
 					s.held = true;
 					s.m.position.y -= 30;
 				}
@@ -54839,54 +54966,90 @@ function buildWorlds(scene) {
 			}
 			first.ovl = ovl;
 		};
-		disc(0, 0, 17, 1, 0, cyl(17, "#2e1065", floorTex), false, { r: 17, y: .12, cx: 0, cz: 0 });
+		disc(0, 0, 17, 1, 0, cyl(17, "#172554", floorTex), false, { r: 17, y: .12, cx: 0, cz: 0 });
 		for (const [px, pz] of [[8.5, 8.5], [-8.5, 8.5], [8.5, -8.5], [-8.5, -8.5]]) disc(px, pz, 4, .8, 2, cyl(4, "#b45309", padTex), true, { r: 4, y: 2.15, cx: px, cz: pz });
 		disc(0, 0, 2.6, .8, 2, cyl(2.6, "#b45309", padTex), true, { r: 2.6, y: 2.15, cx: 0, cz: 0 });
-		light(g, 0, 10, 0, "#f9a8d4", 1.6, 46);
-		light(g, 12, 5, 12, "#a78bfa", 1.1, 26);
-		light(g, -12, 5, -12, "#a78bfa", 1.1, 26);
+		light(g, 0, 10, 0, "#93c5fd", 1.6, 46);
+		light(g, 12, 5, 12, "#60a5fa", 1.1, 26);
+		light(g, -12, 5, -12, "#60a5fa", 1.1, 26);
 		MC[g] = [[0, -7], [0, 7], [-7, 0], [7, 0]];
 		PKS[g] = [["sniper", 6, 0], ["banana", -6, 0], ["bomb", 0, 6], ["shark", 0, -6]];
 		SPW[g] = Array.from({ length: 8 }, (_, i) => [Math.round(Math.sin(i * Math.PI / 4) * 12 * 2) / 2, Math.round(Math.cos(i * Math.PI / 4) * 12 * 2) / 2]);
 	}
 	{
 		const g = "arena16";
-		const road = new Mesh(new CylinderGeometry(34, 34, .3, 96), new MeshStandardMaterial({ color: "#1f2937", roughness: .9 }));
-		road.position.y = -3.15;
-		road.receiveShadow = true;
-		groups[g].add(road);
-		for (const lr of [15, 21]) for (let i = 0; i < 56; i++) {
-			const a = i / 56 * Math.PI * 2;
-			prop(g, new BoxGeometry(1.6, .06, .3), M("#facc15", .6), Math.cos(a) * lr, -2.98, Math.sin(a) * lr, 0, -(a + Math.PI / 2), 0, false);
+		const asphalt = new Mesh(new BoxGeometry(400, .3, 34), new MeshStandardMaterial({ color: "#1f2937", roughness: .9 }));
+		asphalt.position.y = -3.15;
+		asphalt.receiveShadow = true;
+		groups[g].add(asphalt);
+		const verge = new Mesh(new BoxGeometry(400, .3, 110), new MeshStandardMaterial({ color: "#3b332b", roughness: 1 }));
+		verge.position.y = -3.5;
+		groups[g].add(verge);
+		for (const ez of [-15.4, 15.4]) {
+			const edge = new Mesh(new BoxGeometry(400, .04, .3), M("#f8fafc", .6));
+			edge.position.set(0, -2.98, ez);
+			groups[g].add(edge);
+			const rail = new Mesh(new BoxGeometry(400, .45, .2), M("#94a3b8", .5, .5));
+			rail.position.set(0, -2.2, ez * 1.1);
+			groups[g].add(rail);
 		}
-		for (let i = 0; i < 18; i++) {
-			const a = i / 18 * Math.PI * 2 + .2, r = 44 + i * 7 % 5, h = 12 + i * 13 % 9 * 3;
-			prop(g, new BoxGeometry(7, h, 7), M(i % 2 ? "#334155" : "#475569", .8), Math.cos(a) * r, -3 + h / 2, Math.sin(a) * r, 0, -a, 0, false);
-		}
-		const cols = ["#dc2626", "#2563eb", "#16a34a", "#f59e0b", "#a855f7", "#06b6d4", "#ec4899", "#84cc16", "#f97316"];
-		let ci = 0;
-		[[12, .583], [18, -.472], [24, .4167]].forEach(([R, w], li) => {
-			for (let k = 0; k < 3; k++) {
-				const ph = k * Math.PI * 2 / 3 + li * .9;
-				const car = makeCarGroup(cols[ci++ % cols.length]);
-				const sg = w > 0 ? 1 : -1;
-				const s = addMover(g, R * Math.cos(ph), -1.15, R * Math.sin(ph), 3.2, 1.85, 3.2, "#555", (t) => {
-					const a = ph + w * t;
-					car.rotation.y = Math.atan2(-Math.sin(a) * sg, Math.cos(a) * sg);
-					return [R * Math.cos(a), R * Math.sin(a)];
-				});
-				s.m.material = hidMat;
-				s.m.castShadow = false;
-				car.position.y = -.925;
-				s.m.add(car);
+		const scroll = new Group();
+		groups[g].add(scroll);
+		const dashM = M("#facc15", .6), postM = M("#64748b", .6, .4);
+		for (let x = -136; x <= 136; x += 8) {
+			for (const lz of [-4.3, 4.3]) {
+				const d = new Mesh(new BoxGeometry(4, .06, .35), dashM);
+				d.position.set(x, -2.98, lz);
+				scroll.add(d);
 			}
+			for (const pz of [-16.9, 16.9]) {
+				const po = new Mesh(new BoxGeometry(.3, 1.1, .3), postM);
+				po.position.set(x, -2.45, pz);
+				scroll.add(po);
+			}
+		}
+		for (let k = -9; k <= 9; k++) {
+			for (const side of [-1, 1]) {
+				const v = (k * 7 + (side > 0 ? 3 : 0)) & 3;
+				const h = 10 + v * 6 + (k & 1) * 4;
+				const b = new Mesh(new BoxGeometry(11, h, 12), M(["#334155", "#475569", "#3f3f5a", "#52525b"][v], .8));
+				b.position.set(k * 16, -3.2 + h / 2, side * (32 + v * 3));
+				scroll.add(b);
+				if (k % 2 === 0) {
+					const lp = new Mesh(new CylinderGeometry(.15, .2, 8, 8), postM);
+					lp.position.set(k * 16 + 8, 1, side * 19);
+					scroll.add(lp);
+					const lh = new Mesh(new SphereGeometry(.55, 10, 8), new MeshStandardMaterial({ color: "#fed7aa", emissive: "#fb923c", emissiveIntensity: 1.4 }));
+					lh.position.set(k * 16 + 8, 5.2, side * 19);
+					scroll.add(lh);
+				}
+			}
+		}
+		const cols = ["#dc2626", "#2563eb", "#f59e0b"];
+		const CK = 2.6, CT = -3 + 1.855 * CK, CH = CT + 3;
+		[-8.6, 0, 8.6].forEach((lz, li) => {
+			const car = makeCarGroup(cols[li]);
+			const s = addMover(g, 0, CT, lz, 10.2, CH, 6, "#555", (t) => [Math.sin(t * .42 + li * 2.1) * 4.5, lz]);
+			movers[movers.length - 1].car = true;
+			s.m.material = hidMat;
+			s.m.castShadow = false;
+			car.scale.setScalar(CK);
+			car.rotation.y = Math.PI / 2;
+			car.position.y = -CH / 2;
+			s.m.add(car);
 		});
-		light(g, 0, 12, 0, "#fb923c", 1.5, 60);
-		light(g, 0, 2, 26, "#f43f5e", 1, 34);
-		light(g, 0, 2, -26, "#38bdf8", 1, 34);
+		const roller = addMover(g, 0, -70, 0, .2, .2, .2, "#000", (t) => {
+			scroll.position.x = -(t * 22 % 32);
+			return [0, 0];
+		});
+		roller.held = true;
+		roller.m.visible = false;
+		light(g, 0, 14, 0, "#fb923c", 1.5, 70);
+		light(g, 30, 3, 0, "#f43f5e", 1, 40);
+		light(g, -30, 3, 0, "#38bdf8", 1, 40);
 		MC[g] = [];
 		PKS[g] = [];
-		SPW[g] = Array.from({ length: 8 }, (_, i) => [Math.round(Math.sin(i * Math.PI / 4) * 12 * 2) / 2, Math.round(Math.cos(i * Math.PI / 4) * 12 * 2) / 2]);
+		SPW[g] = [[-3, -8.6], [3, -8.6], [-3, 0], [3, 0], [-3, 8.6], [3, 8.6], [0, -8.6], [0, 8.6]];
 	}
 	{
 		const g = "arena17";
@@ -55163,7 +55326,8 @@ function buildWorlds(scene) {
 			["banana", 10],
 			["hole", 5],
 			["shield", 3],
-			["paint", 8]
+			["paint", 8],
+			["watch", 6]
 		].forEach(([k, i]) => {
 			const s = SPW[g][i % SPW[g].length];
 			PKS[g].push([
@@ -55250,7 +55414,8 @@ function buildWorlds(scene) {
 		banana: "#fde047",
 		hole: "#c084fc",
 		ice: "#7dd3fc",
-		cane: "#fb7185"
+		cane: "#fb7185",
+		watch: "#e2e8f0"
 	};
 	for (const ph of allKeys) (PKS[ph] || []).forEach(([k, x, z, y0 = 0]) => {
 		const o = new Group();
@@ -55332,7 +55497,7 @@ function buildWorlds(scene) {
 }
 function pushBody(o, r, hh, solids, self) {
 	for (const s of solids) {
-		if (s === self || s.held) continue;
+		if (s === self || s.held || s.snap) continue;
 		if (o.y + hh <= s.bottom + .02 || o.y >= s.top - .18) continue;
 		const ax = s.hw + r - Math.abs(o.x - s.x);
 		const az = s.hd + r - Math.abs(o.z - s.z);
@@ -55371,7 +55536,7 @@ function stepBody(o, dt, r, hh, solids, self, g = 25) {
 		if (s === self || s.held) continue;
 		if (Math.abs(o.x - s.x) >= s.hw + r * .6 || Math.abs(o.z - s.z) >= s.hd + r * .6) continue;
 		if (o.vy <= 0) {
-			if (py >= s.top - .2 && o.y <= s.top + .001 && (!best || s.top > best.top)) best = s;
+			if ((py >= s.top - .2 || s.snap && py > s.top - 2.6) && o.y <= s.top + .001 && (!best || s.top > best.top)) best = s;
 		} else if (py + hh <= s.bottom + .05 && o.y + hh > s.bottom) {
 			o.y = s.bottom - hh;
 			o.vy = 0;
@@ -97893,6 +98058,20 @@ var WeaponSystem = class {
 			this.parts.push(b);
 		}
 	}
+	addTracer(m) {
+		if (!this.tracers) this.tracers = [];
+		const dx = m.ex - m.x, dy = m.ey - m.y, dz = m.ez - m.z;
+		const L = Math.hypot(dx, dy, dz) || .01;
+		const paint = m.w === "paint";
+		const col = m.c || "#fff3a0";
+		const grp = new Group();
+		const streak = new Mesh(new CylinderGeometry(paint ? .1 : .05, paint ? .1 : .05, 1, 6), new MeshBasicMaterial({ color: col, transparent: true, opacity: .85, depthWrite: false }));
+		const head = new Mesh(new SphereGeometry(paint ? .32 : .17, 12, 10), new MeshBasicMaterial({ color: col }));
+		grp.add(streak);
+		grp.add(head);
+		this.scene.add(grp);
+		this.tracers.push({ grp, streak, head, sx: m.x, sy: m.y, sz: m.z, dx, dy, dz, L, age: 0, dur: Math.min(.7, Math.max(.14, L / (paint ? 50 : 140))), tail: paint ? 5 : 16, paint, col, ex: m.ex, ey: m.ey, ez: m.ez, splat: false });
+	}
 	addHookRope(a, b, ms, x, y, z) {
 		const m = new Mesh(new CylinderGeometry(.06, .06, 1, 6), new MeshBasicMaterial({ color: "#e8d9a8" }));
 		this.scene.add(m);
@@ -98563,6 +98742,38 @@ var WeaponSystem = class {
 				r.material.opacity = .15 + f * .55;
 			}
 		}
+		if (this.tracers) for (let i = this.tracers.length - 1; i >= 0; i--) {
+			const f = this.tracers[i];
+			f.age += dt;
+			const u = Math.min(1, f.age / f.dur);
+			const hd = u * f.L;
+			const t0 = Math.max(0, hd - f.tail);
+			const ux = f.dx / f.L, uy = f.dy / f.L, uz = f.dz / f.L;
+			f.head.position.set(f.sx + ux * hd, f.sy + uy * hd, f.sz + uz * hd);
+			f.streak.position.set(f.sx + ux * (hd + t0) / 2, f.sy + uy * (hd + t0) / 2, f.sz + uz * (hd + t0) / 2);
+			f.streak.scale.set(1, Math.max(.01, hd - t0), 1);
+			f.streak.quaternion.setFromUnitVectors(UPV, new Vector3(ux, uy, uz));
+			if (u >= 1) {
+				f.head.visible = false;
+				if (!f.splat) {
+					f.splat = true;
+					if (f.paint) for (let k = 0; k < 12; k++) {
+						const b = new Mesh(BG, new MeshBasicMaterial({ color: f.col }));
+						b.position.set(f.ex, f.ey, f.ez);
+						b.v = new Vector3((Math.random() - .5) * 7, 2 + Math.random() * 5, (Math.random() - .5) * 7);
+						b.l = .7;
+						this.scene.add(b);
+						this.parts.push(b);
+					}
+				}
+				const fade = 1 - (f.age - f.dur) / .22;
+				f.streak.material.opacity = Math.max(0, fade) * .85;
+				if (fade <= 0) {
+					this.scene.remove(f.grp);
+					this.tracers.splice(i, 1);
+				}
+			}
+		}
 		const nowS = performance.now() / 1e3;
 		for (let i = this.hookFx.length - 1; i >= 0; i--) {
 			const f = this.hookFx[i];
@@ -98594,6 +98805,7 @@ var WeaponSystem = class {
 		const y = m.y || 0;
 		const z = m.z || 0;
 		if (k === "shot") sound.weaponShot();
+		else if (k === "tracer") this.addTracer(m);
 		else if (k === "chomp") {
 			this.burst(x, y - 1.5, z);
 			sound.sharkBite();
@@ -98775,6 +98987,10 @@ var GameEngine = class GameEngine {
 			bots: -1,
 			offMaps: /* @__PURE__ */ new Set(),
 			offWeps: /* @__PURE__ */ new Set(),
+			winTo: 0,
+			startWp: "",
+			pkMul: 1,
+			soloPick: false,
 			pv: [
 				null,
 				null,
@@ -99186,6 +99402,10 @@ var GameEngine = class GameEngine {
 			lmBots: this.LM.bots,
 			offMaps: [...this.LM.offMaps],
 			offWeps: [...this.LM.offWeps],
+			lmWinTo: this.LM.winTo,
+			lmStartWp: this.LM.startWp,
+			lmPk: this.LM.pkMul,
+			lmSolo: this.LM.soloPick,
 			lmBotsEffective: this.botsN(),
 			lmNet: this.LM.net,
 			lmCode: this.LM.code,
@@ -100426,6 +100646,7 @@ var GameEngine = class GameEngine {
 			}
 		} else if (t === "s") {
 			this.tscore = m.ts || this.tscore;
+			if (!this.isHost) this.LM.winTo = m.wt | 0;
 			if (!this.isHost) {
 				const tg = m.mt - performance.now() / 1e3;
 				if (!this.moffSet) {
@@ -100698,6 +100919,7 @@ var GameEngine = class GameEngine {
 			const p = this.P[m.id];
 			if (p) {
 				p.alive = false;
+				p.invUntil = 0;
 				p.g.visible = false;
 			}
 			if (m.id === this.myId && this.mode !== "ctf" && this.mode !== "koth") {
@@ -100721,11 +100943,14 @@ var GameEngine = class GameEngine {
 			}
 		} else if (t === "paint") {
 			this.paintMe(m.ms || 4e3);
+		} else if (t === "inv") {
+			const iq = this.P[m.id];
+			if (iq) iq.invUntil = Date.now() + (m.ms || 6e3);
 		} else if (t === "zomb") {
 			const zq = this.P[m.id];
 			if (zq) {
 				zq.zombie = !!m.on;
-				zq.g.sh.color.set(m.on ? "#4d7c0f" : zq.g.base);
+				setZombieLook(zq.g, !!m.on);
 			}
 		} else if (t === "say") this.say(String(m.text || ""), m.ms || 2e3);
 		else if (t === "end") {
@@ -100949,17 +101174,17 @@ var GameEngine = class GameEngine {
 			else if (!u.on && !u.off) u.on = true;
 		}
 		if (mapKey === "arena16") {
-			const cs = this.world.movers.filter((m) => m.scene === "arena16").sort(() => Math.random() - .5);
+			const cs = this.world.movers.filter((m) => m.scene === "arena16" && m.car).sort(() => Math.random() - .5);
 			const tn = performance.now() / 1e3 + this.moff + .3;
 			ps.forEach((p, i) => {
 				const pos = cs[i % cs.length].f(tn);
-				p.sp = [pos[0], pos[1]];
+				p.sp = [pos[0] + (Math.random() - .5) * 6, pos[1] + (Math.random() - .5) * 3];
 			});
 		}
 		ps.forEach((p) => {
 			if (p.zombie) {
 				p.zombie = false;
-				p.g.sh.color.set(p.g.base);
+				setZombieLook(p.g, false);
 				this.bcast({
 					t: "zomb",
 					id: p.id,
@@ -100976,8 +101201,10 @@ var GameEngine = class GameEngine {
 			p.hold = null;
 			p.heldBy = 0;
 			p.last = 0;
-			p.wp = null;
-			p.am = 0;
+			p.wp = this.LM.startWp || null;
+			p.am = this.LM.startWp ? WAM[this.LM.startWp] || 1 : 0;
+			p.wcd = 0;
+			p.invUntil = 0;
 			p.stun = 0;
 			p.frz = false;
 			p.fr = 0;
@@ -100999,7 +101226,7 @@ var GameEngine = class GameEngine {
 			players: ps.map((q) => ({
 				id: q.id,
 				x: q.sp[0],
-				y: mapKey === "arena16" ? .95 : this.world.groundY(mapKey, q.sp[0], q.sp[1]) + 2.2,
+				y: mapKey === "arena16" ? 4 : this.world.groundY(mapKey, q.sp[0], q.sp[1]) + 2.2,
 				z: q.sp[1]
 			})),
 			ts: this.tscore
@@ -101424,6 +101651,7 @@ var GameEngine = class GameEngine {
 				y: oy,
 				z: oz + fz
 			});
+			this.bcast({ t: "fx", k: "tracer", w: "paint", c: ["#ec4899", "#8b5cf6", "#22d3ee", "#facc15", "#84cc16"][Math.random() * 5 | 0], x: ox + fx * 1.1, y: oy - .2, z: oz + fz * 1.1, ex: ox + fx * hd, ey: oy + fy * hd, ez: oz + fz * hd });
 			if (hit && !this.shieldBlock(hit, Math.atan2(fx, fz))) {
 				this.to(hit, {
 					t: "paint",
@@ -101463,6 +101691,7 @@ var GameEngine = class GameEngine {
 				y: oy,
 				z: oz + fz
 			});
+			this.bcast({ t: "fx", k: "tracer", w: "sniper", c: "#fff3a0", x: ox + fx * 1.2, y: oy - .3, z: oz + fz * 1.2, ex: ox + fx * hd, ey: oy + fy * hd, ez: oz + fz * hd });
 			if (hit && this.shieldBlock(hit, Math.atan2(fx, fz))) hit = null;
 			if (hit) {
 				hit.dz = 0;
@@ -101495,6 +101724,10 @@ var GameEngine = class GameEngine {
 				y: p.ty + .8,
 				z: p.tz
 			});
+		} else if (k === "watch") {
+			p.invUntil = now + 6e3;
+			this.bcast({ t: "inv", id: p.id, ms: 6e3 });
+			this.bcast({ t: "fx", k: "pick", x: p.tx, y: p.ty + 1, z: p.tz });
 		} else if (k === "hook") {
 			const ox = p.tx;
 			const oy = p.ty + 1.5;
@@ -102403,8 +102636,6 @@ var GameEngine = class GameEngine {
 	}
 	shieldBlock(q, ang) {
 		if (q.wp !== "shield" || !(q.am > 0)) return false;
-		const fr = q.try ?? q.ry ?? 0;
-		if (Math.sin(ang) * Math.sin(fr) + Math.cos(ang) * Math.cos(fr) > -.1) return false;
 		q.am--;
 		if (q.am <= 0) {
 			q.wp = null;
@@ -102452,15 +102683,104 @@ var GameEngine = class GameEngine {
 		this.me.em = DANCES[this.me.dn];
 		this.me.emT = 4;
 	}
+	mapOnly(g) {
+		if (!this.isHost && !this.LM.on) return;
+		const sel = MAPK.filter((m) => m !== "arena13" && m !== "arena14");
+		const s = this.LM.offMaps;
+		const onlyThis = sel.every((m) => m === g ? !s.has(m) : s.has(m));
+		s.clear();
+		if (!onlyThis) sel.forEach((m) => {
+			if (m !== g) s.add(m);
+		});
+		this.notify();
+	}
+	wepOnly(k) {
+		if (!this.isHost && !this.LM.on) return;
+		const s = this.LM.offWeps;
+		const onlyThis = WEPL.every((w) => w === k ? !s.has(w) : s.has(w));
+		s.clear();
+		if (!onlyThis) WEPL.forEach((w) => {
+			if (w !== k) s.add(w);
+		});
+		this.notify();
+	}
+	mapsAll() {
+		if (!this.isHost && !this.LM.on) return;
+		this.LM.offMaps.clear();
+		this.notify();
+	}
+	wepsAll(on) {
+		if (!this.isHost && !this.LM.on) return;
+		this.LM.offWeps.clear();
+		if (!on) WEPL.forEach((w) => this.LM.offWeps.add(w));
+		this.notify();
+	}
+	applyPreset(id) {
+		if (!this.isHost && !this.LM.on) return;
+		const L = this.LM;
+		L.offMaps.clear();
+		L.offWeps.clear();
+		L.winTo = 0;
+		L.startWp = "";
+		L.pkMul = 1;
+		L.soloPick = false;
+		if (id === "fists") WEPL.forEach((w) => L.offWeps.add(w));
+		else if (id === "sniper") {
+			WEPL.forEach((w) => {
+				if (w !== "sniper") L.offWeps.add(w);
+			});
+			L.startWp = "sniper";
+			L.winTo = 3;
+			L.pkMul = .35;
+		} else if (id === "gadgets") {
+			WEPL.forEach((w) => {
+				if (w !== "watch" && w !== "paint" && w !== "shield") L.offWeps.add(w);
+			});
+			L.pkMul = .35;
+		}
+		sound.uiClick(640);
+		this.notify();
+	}
+	toggleSolo() {
+		if (!this.isHost && !this.LM.on) return;
+		this.LM.soloPick = !this.LM.soloPick;
+		this.notify();
+	}
+	cycleWinTo() {
+		if (!this.isHost && !this.LM.on) return;
+		const v = [0, 1, 3, 5, 7, 10];
+		this.LM.winTo = v[(v.indexOf(this.LM.winTo) + 1) % v.length];
+		this.notify();
+	}
+	cycleStartWp() {
+		if (!this.isHost && !this.LM.on) return;
+		const v = ["", ...WEPL];
+		this.LM.startWp = v[(v.indexOf(this.LM.startWp) + 1) % v.length];
+		this.notify();
+	}
+	cyclePk() {
+		if (!this.isHost && !this.LM.on) return;
+		const v = [1, .35, 2.5, 100];
+		this.LM.pkMul = v[(v.indexOf(this.LM.pkMul) + 1) % v.length];
+		this.notify();
+	}
 	toggleMapOff(g) {
-		if (!this.isHost) return;
+		if (!this.isHost && !this.LM.on) return;
+		if (this.LM.soloPick) {
+			this.mapOnly(g);
+			return;
+		}
 		const s = this.LM.offMaps;
 		if (s.has(g)) s.delete(g);
 		else if (MAPK.filter((m) => m !== "arena13" && m !== "arena14" && m !== g && !s.has(m)).length) s.add(g);
 		this.notify();
 	}
 	toggleWepOff(k) {
-		if (!this.isHost) return;
+		if (!this.isHost && !this.LM.on) return;
+		if (this.LM.soloPick) {
+			this.wepOnly(k);
+			return;
+		}
 		const s = this.LM.offWeps;
 		if (s.has(k)) s.delete(k);
 		else s.add(k);
@@ -102474,10 +102794,10 @@ var GameEngine = class GameEngine {
 		}
 	}
 	carSpawn() {
-		const cars = this.world.movers.filter((m) => m.scene === "arena16");
+		const cars = this.world.movers.filter((m) => m.scene === "arena16" && m.car);
 		if (!cars.length) return null;
 		const pos = cars[Math.random() * cars.length | 0].f(performance.now() / 1e3 + this.moff + .3);
-		return [pos[0], pos[1]];
+		return [pos[0] + (Math.random() - .5) * 6, pos[1] + (Math.random() - .5) * 3];
 	}
 	elimZ(p, now) {
 		if (this.phase !== "arena17") {
@@ -102487,7 +102807,7 @@ var GameEngine = class GameEngine {
 		if (!p.zombie) {
 			p.zombie = true;
 			p.elimTime = now;
-			p.g.sh.color.set("#4d7c0f");
+			setZombieLook(p.g, true);
 			this.bcast({
 				t: "zomb",
 				id: p.id,
@@ -102502,6 +102822,7 @@ var GameEngine = class GameEngine {
 		this.dropForRespawn(p, now);
 	}
 	dropForRespawn(p, now) {
+		p.invUntil = 0;
 		if (this.mode === "ctf") this.dropFlagIfCarried(p, true);
 		p.alive = false;
 		p.respawnAt = now + 1800;
@@ -102546,7 +102867,7 @@ var GameEngine = class GameEngine {
 			sz = pick[1];
 		}
 		let sy = this.world.groundY(mapKey, sx, sz) + 2.2;
-		if (mapKey === "arena16") sy = .95;
+		if (mapKey === "arena16") sy = 4;
 		if (p.zombie && mapKey === "arena17") {
 			sx = (Math.random() * 2 - 1) * 11;
 			sz = (Math.random() * 2 - 1) * 11;
@@ -102590,7 +102911,7 @@ var GameEngine = class GameEngine {
 	finishPoint(now, prevTscore, winnerTeam, winnerId, winnerName, winnerColor, reason, prevScores) {
 		const ps = Object.values(this.P);
 		const isTeamM = this.isTM();
-		const winTo = this.mode === "ctf" ? 1 : this.mode === "koth" ? 2 : 5;
+		const winTo = this.LM.winTo > 0 ? this.LM.winTo : this.mode === "ctf" ? 1 : this.mode === "koth" ? 2 : 5;
 		const fin = isTeamM ? this.tscore[0] >= winTo || this.tscore[1] >= winTo : ps.some((q) => q.score >= winTo);
 		const summary = {
 			roundNum: this.rn || this.round.n,
@@ -102891,7 +103212,7 @@ var GameEngine = class GameEngine {
 					p.am = WAM[u.k];
 					p.wcd = 0;
 					u.on = false;
-					u.t = now + 22e3;
+					u.t = now + 22e3 * (this.LM.pkMul || 1);
 					this.bcast({
 						t: "fx",
 						k: "pick",
@@ -103002,6 +103323,7 @@ var GameEngine = class GameEngine {
 		this.bcast({
 			t: "s",
 			ts: this.tscore,
+			wt: this.LM.winTo | 0,
 			mt: performance.now() / 1e3,
 			p: ps.map((q) => [
 				q.id,
@@ -103754,6 +104076,7 @@ var GameEngine = class GameEngine {
 		};
 		const a = this.me.sharkHold ? 5 : this.me.spec ? 0 : hb ? this.me.atkT > 0 && this.me.ko <= 0 ? atkMap[this.me.atk] || 2 : this.me.hlift ? 11 : this.me.ko > 0 ? 6 : 13 : this.me.ko > 0 ? 6 : this.me.cling ? 12 : this.me.holding ? this.me.atkT > 0 && (this.me.atk === "h" || this.me.atk === "k") ? atkMap[this.me.atk] : lifting ? 10 : 14 : this.me.gw ? 15 : this.me.atkT > 0 ? atkMap[this.me.atk] || 2 : mp.wp && mp.wp !== "cane" && mp.wp !== "shield" && this.keys.f ? 17 : this.me.stun > 0 || this.me.frz ? 5 : this.me.emT > 0 ? this.me.em : moving && on ? 1 : 0;
 		mp.g.visible = !this.me.spec && !((this.cur.scopeA || 0) > .7);
+		setGhostLook(mp.g, (mp.invUntil || 0) > Date.now() && !this.me.spec);
 		mp.g.position.set(this.me.x, this.me.y, this.me.z);
 		setWeaponOnCharacter(mp.g, mp.wp);
 		mp.g.position.y += animateCharacter(mp.g, a, t, this.me.atkT > 0 ? 1 - this.me.atkT / (this.me.atk === "c" ? .35 : this.me.atk === "m" ? .55 : .3) : .5);
@@ -104232,7 +104555,7 @@ var GameEngine = class GameEngine {
 		const isL = new Set(this.locals.map((L) => L.id));
 		for (const p of psList) {
 			if (isL.has(p.id)) continue;
-			p.g.visible = p.alive && p.ready;
+			p.g.visible = p.alive && p.ready && !((p.invUntil || 0) > Date.now());
 			if (!p.ready || !p.alive) continue;
 			const k = Math.min(1, dt * 12);
 			p.g.position.x += (p.tx - p.g.position.x) * k;
@@ -104586,6 +104909,45 @@ function App() {
 	const [authErr, setAuthErr] = (0, import_react.useState)("");
 	const [mapPickerOpen, setMapPickerOpen] = (0, import_react.useState)(false);
 	const [rulesOpen, setRulesOpen] = (0, import_react.useState)(false);
+	const [rulesTab, setRulesTab] = (0, import_react.useState)("presets");
+	const rh = import_react.createElement;
+	const renderRules = (snap, onClose) => {
+		const mapsList = MAPK.filter((m) => m !== "arena13" && m !== "arena14");
+		const mapsOn = mapsList.filter((m) => !snap.offMaps.includes(m)).length;
+		const wepsOn = WEPL.filter((k) => !snap.offWeps.includes(k)).length;
+		const matchChanged = snap.lmWinTo > 0 || !!snap.lmStartWp || snap.lmPk !== 1;
+		const tabs = [["presets", "⭐", "Presets", ""], ["match", "⚙", "Match", matchChanged ? "•" : ""], ["maps", "🗺", "Maps", mapsOn + "/" + mapsList.length], ["weps", "🔫", "Weapons", wepsOn + "/" + WEPL.length]];
+		const chip = (on, label, onClick, key) => rh("button", { key, onClick, className: "flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-sm cursor-pointer border transition " + (on ? "bg-emerald-700/50 border-emerald-400/50 text-white" : "bg-slate-800/70 border-white/10 text-slate-500") }, rh("span", { className: "w-5 h-5 shrink-0 rounded-md flex items-center justify-center text-xs font-black " + (on ? "bg-emerald-400 text-slate-950" : "bg-slate-700 text-slate-400") }, on ? "✓" : ""), rh("span", { className: on ? "" : "line-through" }, label));
+		const btn = "px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer";
+		const row = (key, icon, label, desc, value, onClick) => rh("div", { key, className: "flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/60 border border-white/10" }, rh("div", { className: "min-w-0" }, rh("div", { className: "font-bold text-slate-100 text-sm" }, icon + " " + label), rh("div", { className: "text-xs text-slate-400" }, desc)), rh("button", { onClick, className: "shrink-0 px-3 py-2 rounded-lg bg-slate-950 border border-cyan-400/50 text-cyan-200 font-bold text-sm cursor-pointer min-w-[8.5rem] text-center" }, value + "  ▸"));
+		const solo = rh("button", { key: "solo", onClick: () => eng?.toggleSolo(), className: btn + (snap.lmSolo ? " !bg-cyan-700 !border-cyan-300 !text-white" : "") }, (snap.lmSolo ? "☑" : "☐") + " Only-one mode");
+		const hint = rh("div", { key: "hint", className: "text-xs text-slate-500 pt-2" }, snap.lmSolo ? "Only-one mode is ON: tapping an item makes it the only one allowed (tap it again to reset)." : "Tap an item to switch it on or off. Turn on Only-one mode to pick just one.");
+		const preset = (id, emoji, name, desc) => rh("button", { key: id, onClick: () => eng?.applyPreset(id), className: "text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 cursor-pointer" }, rh("div", { className: "font-bold text-slate-100" }, emoji + " " + name), rh("div", { className: "text-xs text-slate-400 mt-0.5" }, desc));
+		let content;
+		if (rulesTab === "presets") content = rh("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+			preset("default", "🎉", "Party Time", "Everything on. The normal game."),
+			preset("fists", "👊", "Fists Only", "No weapons at all. Pure brawling."),
+			preset("sniper", "🎯", "Sniper Showdown", "Everyone starts with a sniper, only snipers spawn, first to 3."),
+			preset("gadgets", "👻", "Ghost & Paint", "Only Ghost Watch, Paint Gun and Bubble Shield, with fast respawns."));
+		else if (rulesTab === "match") content = rh("div", { className: "flex flex-col gap-2" },
+			row("w", "🏁", "First to", "Points needed to win the match", snap.lmWinTo > 0 ? snap.lmWinTo + " points" : "Default", () => eng?.cycleWinTo()),
+			row("s", "🎒", "Start with", "Weapon everyone gets each round", snap.lmStartWp ? (WI[snap.lmStartWp] || "") + " " + WN[snap.lmStartWp] : "Nothing", () => eng?.cycleStartWp()),
+			row("p", "⏱", "Weapon pickups return", "How fast weapons come back", snap.lmPk === 1 ? "Normal" : snap.lmPk < 1 ? "Fast" : snap.lmPk < 10 ? "Slow" : "Never (once)", () => eng?.cyclePk()));
+		else if (rulesTab === "maps") content = rh("div", null,
+			rh("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" }, rh("div", { className: "text-sm text-slate-300" }, mapsOn + " of " + mapsList.length + " maps on"), rh("div", { className: "flex gap-1.5" }, rh("button", { onClick: () => eng?.mapsAll(), className: btn }, "All on"), solo)),
+			rh("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-2" }, ...mapsList.map((m) => chip(!snap.offMaps.includes(m), MAPN[m], () => eng?.toggleMapOff(m), m))), hint);
+		else content = rh("div", null,
+			rh("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" }, rh("div", { className: "text-sm text-slate-300" }, wepsOn + " of " + WEPL.length + " weapons on"), rh("div", { className: "flex gap-1.5" }, rh("button", { onClick: () => eng?.wepsAll(true), className: btn }, "All on"), rh("button", { onClick: () => eng?.wepsAll(false), className: btn }, "All off"), solo)),
+			rh("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-2" }, ...WEPL.map((k) => chip(!snap.offWeps.includes(k), (WI[k] || "") + " " + WN[k], () => eng?.toggleWepOff(k), k))), hint);
+		return rh("div", { className: "fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/70", onClick: onClose },
+			rh("div", { className: "w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl bg-slate-900 border border-white/15 shadow-2xl text-left", onClick: (e) => e.stopPropagation() },
+				rh("div", { className: "flex items-center justify-between px-4 py-3 border-b border-white/10" }, rh("div", { className: "font-display font-black text-lg text-amber-300" }, "⚙ Host Rules"), rh("button", { onClick: onClose, className: "w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold cursor-pointer" }, "✕")),
+				rh("div", { className: "flex flex-col sm:flex-row flex-1 min-h-0" },
+					rh("div", { className: "flex sm:flex-col gap-1 p-2 overflow-x-auto shrink-0 sm:w-44 border-b sm:border-b-0 sm:border-r border-white/10" }, ...tabs.map(([k, ic, l, b]) => rh("button", { key: k, onClick: () => setRulesTab(k), className: "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap cursor-pointer " + (rulesTab === k ? "bg-amber-300 text-slate-950" : "bg-slate-800 text-slate-200 hover:bg-slate-700") }, rh("span", null, ic + " " + l), rh("span", { className: "text-[11px] opacity-70" }, b)))),
+					rh("div", { className: "flex-1 min-h-0 overflow-y-auto p-4" }, content)),
+				rh("div", { className: "flex items-center justify-between px-4 py-3 border-t border-white/10" }, rh("button", { onClick: () => eng?.applyPreset("default"), className: btn }, "↺ Reset all"), rh("button", { onClick: onClose, className: "px-6 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-display font-black cursor-pointer" }, "✓ Done"))));
+	};
+	const [rulesMenuOpen, setRulesMenuOpen] = (0, import_react.useState)(false);
 	const [listeningBind, setListeningBind] = (0, import_react.useState)(null);
 	const [initError, setInitError] = (0, import_react.useState)(null);
 	const [dlStatus, setDlStatus] = (0, import_react.useState)("idle");
@@ -105371,7 +105733,7 @@ function App() {
 				]
 			}),
 			snap?.screen === "local" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "fixed inset-0 z-20 flex flex-col items-center justify-between p-4 bg-slate-950/55",
+				className: "fixed inset-0 z-20 flex flex-col items-center justify-between gap-2 p-4 overflow-y-auto bg-slate-950/55",
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "text-center",
@@ -105477,7 +105839,7 @@ function App() {
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "w-full max-w-6xl rounded-2xl bg-slate-900/95 border border-white/15 p-3 flex flex-col gap-2",
-						children: [mapPickerOpen && snap.lmNet !== "join" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						children: [rulesMenuOpen && snap.lmNet !== "join" && renderRules(snap, () => setRulesMenuOpen(false)), mapPickerOpen && snap.lmNet !== "join" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex flex-wrap items-center gap-1.5 pb-2 border-b border-white/10",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: () => eng?.lmMap("random"),
@@ -105535,7 +105897,11 @@ function App() {
 												snap.lmBots < 0 ? `Auto (${snap.lmBotsEffective})` : snap.lmBots,
 												" (X)"
 											]
-										})
+										}),
+										rh("button", {
+											onClick: () => setRulesMenuOpen((v) => !v),
+											className: "px-3 py-2 rounded-xl text-xs font-bold cursor-pointer border " + (rulesMenuOpen ? "bg-amber-300 text-slate-950 border-white" : "bg-slate-800 hover:bg-slate-700 text-amber-200 border-amber-300/40")
+										}, "⚙ Rules" + ((snap.offMaps.length + snap.offWeps.length + (snap.lmWinTo > 0 ? 1 : 0) + (snap.lmStartWp ? 1 : 0) + (snap.lmPk !== 1 ? 1 : 0)) > 0 ? " · changed" : ""))
 									] }),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										onClick: () => eng?.lmNet(),
@@ -105742,25 +106108,8 @@ function App() {
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: () => setRulesOpen(!rulesOpen),
 								className: "px-3 py-1.5 rounded-lg bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer",
-								children: rulesOpen ? "Close Rules" : "⚙ Rules (Maps & Weapons)"
-							}), rulesOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "mt-2 w-72 max-h-[70vh] overflow-y-auto bg-slate-950/90 border border-white/15 rounded-xl p-3 text-xs space-y-1",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "font-bold text-amber-200",
-									children: "MAPS · tap to turn off/on"
-								}), ...MAPK.filter((m) => m !== "arena13" && m !== "arena14").map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									onClick: () => eng?.toggleMapOff(m),
-									className: "block w-full text-left px-2 py-1 rounded cursor-pointer " + (snap.offMaps.includes(m) ? "bg-rose-900/60 line-through text-slate-400" : "bg-emerald-800/60"),
-									children: (snap.offMaps.includes(m) ? "✕ " : "✓ ") + MAPN[m]
-								}, m)), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "font-bold text-amber-200 pt-2",
-									children: "WEAPONS · tap to turn off/on"
-								}), ...WEPL.map((k) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									onClick: () => eng?.toggleWepOff(k),
-									className: "block w-full text-left px-2 py-1 rounded cursor-pointer " + (snap.offWeps.includes(k) ? "bg-rose-900/60 line-through text-slate-400" : "bg-emerald-800/60"),
-									children: (snap.offWeps.includes(k) ? "✕ " : "✓ ") + (WI[k] || "") + " " + WN[k]
-								}, k))]
-							})]
+								children: rulesOpen ? "Close Rules" : "⚙ Host Rules"
+							}), rulesOpen && renderRules(snap, () => setRulesOpen(false))]
 						}),
 						snap.phase === "lobby" && snap.isHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "mt-2 flex flex-wrap gap-1.5",
@@ -105935,7 +106284,7 @@ function App() {
 									className: "text-sky-400",
 									children: ["BLUE ", snap.tscore[1]]
 								})
-							] }) : "First to " + (snap.mode === "ctf" ? 1 : snap.mode === "koth" ? 2 : 5)
+							] }) : "First to " + (snap.lmWinTo > 0 ? snap.lmWinTo : snap.mode === "ctf" ? 1 : snap.mode === "koth" ? 2 : 5)
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "space-y-0.5",
 							children: snap.players.slice().sort((a, b) => b.score - a.score).map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
