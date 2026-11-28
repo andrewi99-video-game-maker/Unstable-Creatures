@@ -55417,6 +55417,24 @@ function buildWorlds(scene) {
 		cane: "#fb7185",
 		watch: "#e2e8f0"
 	};
+	const buildPk = (k) => {
+		const m = wpModel(k);
+		m.rotation.z = Math.PI / 2;
+		m.position.x = k === "cane" ? -.95 : k === "shark" ? -.6 : -.5;
+		m.scale.set(1.4, 1.4, 1.4);
+		return m;
+	};
+	const setPickupKind = (u, k) => {
+		if (u.k === k) return;
+		u.k = k;
+		for (const mm of Object.values(u.mdls)) mm.visible = false;
+		if (!u.mdls[k]) {
+			u.mdls[k] = buildPk(k);
+			u.w.add(u.mdls[k]);
+		}
+		u.mdls[k].visible = true;
+		u.ring.material.color.set(ringColors[k] || "#fb7185");
+	};
 	for (const ph of allKeys) (PKS[ph] || []).forEach(([k, x, z, y0 = 0]) => {
 		const o = new Group();
 		o.position.set(x, y0, z);
@@ -55426,10 +55444,7 @@ function buildWorlds(scene) {
 		ring.position.y = .06;
 		o.add(ring);
 		const w = new Group();
-		const m = wpModel(k);
-		m.rotation.z = Math.PI / 2;
-		m.position.x = k === "cane" ? -.95 : k === "shark" ? -.6 : -.5;
-		m.scale.set(1.4, 1.4, 1.4);
+		const m = buildPk(k);
 		w.add(m);
 		w.position.y = .9;
 		o.add(w);
@@ -55441,7 +55456,9 @@ function buildWorlds(scene) {
 			on: true,
 			t: 0,
 			m: o,
-			w
+			w,
+			ring,
+			mdls: { [k]: m }
 		});
 	});
 	MAPK.forEach((g) => {
@@ -55486,6 +55503,7 @@ function buildWorlds(scene) {
 		solids,
 		crates,
 		pk,
+		setPickupKind,
 		SPW,
 		movers,
 		oceans,
@@ -100692,7 +100710,10 @@ var GameEngine = class GameEngine {
 			});
 			if (m.k) m.k.forEach((f, i) => {
 				const u = this.world.pk[this.phase][i];
-				if (u) u.m.visible = !!f;
+				if (u) {
+					if (f > 1 && KW[f] && KW[f] !== u.k) this.world.setPickupKind(u, KW[f]);
+					u.m.visible = !!f;
+				}
 			});
 			if (!this.isHost) {
 				if (Array.isArray(m.fl)) this.flags = m.fl;
@@ -101169,7 +101190,8 @@ var GameEngine = class GameEngine {
 			});
 		}
 		for (const u of this.world.pk[mapKey] || []) {
-			u.dis = this.LM.offWeps.has(u.k);
+			u.dis = WEPL.every((k) => this.LM.offWeps.has(k));
+			if (!u.dis) this.rollPickupKind(u, true);
 			if (u.dis) u.on = false;
 			else if (!u.on && !u.off) u.on = true;
 		}
@@ -102650,12 +102672,34 @@ var GameEngine = class GameEngine {
 		});
 		return true;
 	}
+	vrect(L) {
+		const n = this.locals?.length || 1;
+		if (!this.localMode || n <= 1) return { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+		const i = Math.max(0, this.locals.indexOf(L));
+		return this.layout(n === 3 ? 4 : n)[i] || { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
+	}
+	viewerVis(V) {
+		const now = Date.now();
+		for (const M of this.locals) {
+			const mp = this.P[M.id];
+			if (!mp || !mp.g || !M.me) continue;
+			const inv = (mp.invUntil || 0) > now;
+			if (M === V) {
+				mp.g.visible = !M.me.spec && !((M.scopeA || 0) > .7);
+				setGhostLook(mp.g, inv && !M.me.spec);
+			} else {
+				mp.g.visible = !M.me.spec && !inv;
+				setGhostLook(mp.g, false);
+			}
+		}
+	}
 	paintMe(ms) {
 		if (typeof document === "undefined") return;
-		let el = this.paintEl;
+		const L = this.cur;
+		let el = L.paintEl;
 		if (!el) {
 			el = document.createElement("div");
-			el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:25;opacity:0";
+			el.style.cssText = "position:fixed;overflow:hidden;pointer-events:none;z-index:25;opacity:0";
 			const cols = ["#ec4899", "#8b5cf6", "#22d3ee", "#facc15", "#84cc16"];
 			let h = "";
 			for (let i = 0; i < 22; i++) {
@@ -102664,12 +102708,17 @@ var GameEngine = class GameEngine {
 			}
 			el.innerHTML = h;
 			document.body.appendChild(el);
-			this.paintEl = el;
+			L.paintEl = el;
 		}
+		const vr = this.vrect(L);
+		el.style.left = vr.x + "px";
+		el.style.top = vr.y + "px";
+		el.style.width = vr.w + "px";
+		el.style.height = vr.h + "px";
 		el.style.transition = "opacity .15s";
 		el.style.opacity = "1";
-		clearTimeout(this.paintT);
-		this.paintT = setTimeout(() => {
+		clearTimeout(L.paintT);
+		L.paintT = setTimeout(() => {
 			el.style.transition = "opacity 1s";
 			el.style.opacity = "0";
 		}, Math.max(500, ms - 1e3));
@@ -103187,6 +103236,7 @@ var GameEngine = class GameEngine {
 			list.forEach((u, i) => {
 				if (r && ph === this.phase) {
 					u.off = !act.has(i);
+					this.rollPickupKind(u, true);
 					u.on = false;
 					u.t = now + (Math.random() < .7 ? 5e3 + Math.random() * 2e4 : 5e4 + Math.random() * 4e4);
 				} else {
@@ -103197,11 +103247,22 @@ var GameEngine = class GameEngine {
 			});
 		}
 	}
+	rollPickupKind(u, force) {
+		if (!force && this.phase === "lobby") return;
+		const en = WEPL.filter((k) => !this.LM.offWeps.has(k));
+		if (!en.length) return;
+		const others = en.filter((k) => k !== u.k);
+		const pool = others.length ? others : en;
+		this.world.setPickupKind(u, pool[Math.random() * pool.length | 0]);
+	}
 	pickupTick(now, ps) {
 		const isReady = (q) => q.ready || q.id === this.myId;
 		for (const u of this.world.pk[this.phase]) {
 			if (!u.on) {
-				if (now > u.t && !u.off && !u.dis) u.on = true;
+				if (now > u.t && !u.off && !u.dis) {
+					this.rollPickupKind(u);
+					u.on = true;
+				}
 				continue;
 			}
 			for (const p of ps) {
@@ -103346,7 +103407,7 @@ var GameEngine = class GameEngine {
 				c.held,
 				c.lift ? 1 : 0
 			]),
-			k: this.world.pk[this.phase].map((u) => u.on ? 1 : 0),
+			k: this.world.pk[this.phase].map((u) => u.on ? WK[u.k] || 1 : 0),
 			fl: this.mode === "ctf" ? this.flags : void 0,
 			zn: this.mode === "koth" ? this.zone : null,
 			j: this.weapons.proj.map((s) => [
@@ -103474,7 +103535,7 @@ var GameEngine = class GameEngine {
 		this.up({
 			t: "w",
 			ap,
-			ay: wk === "sniper" ? this.cam.yaw + Math.PI : this.me.ry
+			ay: wk === "sniper" || wk === "paint" ? this.cam.yaw + Math.PI : this.me.ry
 		});
 	}
 	padFor(L) {
@@ -103751,10 +103812,10 @@ var GameEngine = class GameEngine {
 			this.padInput(dt);
 			this.cam.yaw += ((this.keys.arrowleft ? 1 : 0) - (this.keys.arrowright ? 1 : 0)) * 2.2 * dt;
 			this.cam.pitch = Math.max(-.85, Math.min(1.45, this.cam.pitch + ((this.keys.arrowdown ? 1 : 0) - (this.keys.arrowup ? 1 : 0)) * 1.6 * dt));
-			if (this.P[this.myId]?.wp === "sniper") {
+			if (this.P[this.myId]?.wp === "sniper" || this.P[this.myId]?.wp === "paint") {
 				if (this.keys.f) this.cur.scopeT = (this.cur.scopeT || 0) + dt;
 				else if (this.cur.fHeld) {
-					if ((this.cur.scopeT || 0) > .12) this.useWeapon();
+					if ((this.cur.scopeT || 0) > .12 || this.P[this.myId]?.wp === "paint") this.useWeapon();
 					this.cur.scopeT = 0;
 				}
 			} else {
@@ -104119,7 +104180,7 @@ var GameEngine = class GameEngine {
 		}
 		Cm.lookAt(this.me.x, this.me.y + 1.9 + lk, this.me.z);
 		{
-			const want = mp.wp === "sniper" && this.keys.f && this.me.ko <= 0 && !this.me.spec ? 1 : 0;
+			const want = (mp.wp === "sniper" || mp.wp === "paint") && this.keys.f && this.me.ko <= 0 && !this.me.spec ? 1 : 0;
 			this.cur.scopeA = (this.cur.scopeA || 0) + (want - (this.cur.scopeA || 0)) * Math.min(1, dt * 9);
 			const sa = this.cur.scopeA;
 			if (Cm.baseFov === void 0 || sa < .002) Cm.baseFov = Cm.fov;
@@ -104131,19 +104192,27 @@ var GameEngine = class GameEngine {
 				Cm.position.set(Cm.position.x + (hx - ddx * 2.4 - Cm.position.x) * sa, Cm.position.y + (hy - ddy * 2.4 - Cm.position.y) * sa, Cm.position.z + (hz - ddz * 2.4 - Cm.position.z) * sa);
 				Cm.lookAt(hx + (ddx * 20) * sa, hy + lk * (1 - sa) + ddy * 20 * sa, hz + ddz * 20 * sa);
 			}
-			const nf = Cm.baseFov * (1 - .68 * sa);
+			const nf = Cm.baseFov * (1 - (mp.wp === "paint" ? .42 : .68) * sa);
 			if (Math.abs(Cm.fov - nf) > .01) {
 				Cm.fov = nf;
 				Cm.updateProjectionMatrix();
 			}
-			if (!this.scopeEl && typeof document !== "undefined") {
+			if (!this.cur.scopeEl && typeof document !== "undefined") {
 				const el = document.createElement("div");
-				el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:20;opacity:0;background:radial-gradient(circle at center,transparent 0,transparent 24%,rgba(0,0,0,.82) 46%)";
+				el.style.cssText = "position:fixed;overflow:hidden;pointer-events:none;z-index:20;opacity:0;background:radial-gradient(circle at center,transparent 0,transparent 24%,rgba(0,0,0,.82) 46%)";
 				el.innerHTML = '<div style="position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,60,60,.8)"></div><div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(255,60,60,.8)"></div><div style="position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;border:1px solid #ff3c3c"></div>';
 				document.body.appendChild(el);
-				this.scopeEl = el;
+				this.cur.scopeEl = el;
 			}
-			if (this.scopeEl) this.scopeEl.style.opacity = String((this.locals?.length || 1) <= 1 ? Math.min(1, sa * 1.2) : 0);
+			if (this.cur.scopeEl) {
+				const vr = this.vrect(this.cur);
+				const sst = this.cur.scopeEl.style;
+				sst.left = vr.x + "px";
+				sst.top = vr.y + "px";
+				sst.width = vr.w + "px";
+				sst.height = vr.h + "px";
+				sst.opacity = String(Math.min(1, sa * 1.2) * (mp.wp === "paint" ? .6 : 1));
+			}
 		}
 	}
 	layout(n) {
@@ -104262,6 +104331,7 @@ var GameEngine = class GameEngine {
 		this.R.setScissorTest(true);
 		this.R.shadowMap.autoUpdate = false;
 		this.locals.forEach((L, i) => {
+			this.viewerVis(L);
 			this.viewTo(L.C, v[i], true);
 			this.R.shadowMap.needsUpdate = i === 0;
 			this.R.render(this.S, L.C);
