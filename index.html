@@ -56306,7 +56306,7 @@ var HazardSystem = class {
 		}
 		if (phase === "arena0") {
 			if (this.entities.length > 0) this.entities = [];
-			this.level = 1 + Math.floor((now - this.startTime) / 15e3);
+			this.level = 1 + Math.floor((now - this.startTime) / (this.levelMs || 15e3));
 			const nsk = players.filter((q) => q.shark).length;
 			this.statusLabel = `PIRATE DECK · ${nsk} SHARK${nsk === 1 ? "" : "S"} · SHARK LEVEL ${this.level}`;
 			return;
@@ -99468,6 +99468,11 @@ var GameEngine = class GameEngine {
 			knock: 1,
 			lives: 3,
 			koTarget: 5,
+			jump: 1,
+			koMul: 1,
+			respawn: 1,
+			grabMul: 1,
+			sharkSecs: 15,
 			startWp: "",
 			pkMul: 1,
 			soloPick: false,
@@ -99891,6 +99896,11 @@ var GameEngine = class GameEngine {
 			lmKnock: this.LM.knock,
 			lmLives: this.LM.lives,
 			lmKoT: this.LM.koTarget,
+			lmJump: this.LM.jump,
+			lmKo: this.LM.koMul,
+			lmResp: this.LM.respawn,
+			lmGrab: this.LM.grabMul,
+			lmShark: this.LM.sharkSecs,
 			lmStartWp: this.LM.startWp,
 			lmPk: this.LM.pkMul,
 			lmSolo: this.LM.soloPick,
@@ -101142,6 +101152,7 @@ var GameEngine = class GameEngine {
 				this.LM.winTo = m.wt | 0;
 				this.LM.gravity = m.gv || 1;
 				this.LM.speed = m.sv || 1;
+				this.LM.jump = m.jv || 1;
 			}
 			if (!this.isHost) {
 				const tg = m.mt - performance.now() / 1e3;
@@ -101878,7 +101889,7 @@ var GameEngine = class GameEngine {
 		if (id) q.last = id;
 		let k = false;
 		if (q.ko <= now) {
-			q.dz += dm * KO_RESIST;
+			q.dz += dm * KO_RESIST * (this.LM.koMul || 1);
 			if (q.dz >= 100) {
 				q.dz = 0;
 				q.ko = now + KO_MS;
@@ -103293,6 +103304,30 @@ var GameEngine = class GameEngine {
 		L.knock = 1;
 		L.lives = 3;
 		L.koTarget = 5;
+		L.jump = 1;
+		L.koMul = 1;
+		L.respawn = 1;
+		L.grabMul = 1;
+		L.sharkSecs = 15;
+		if (id === "bouncy") {
+			L.gravity = .6;
+			L.jump = 1.5;
+		} else if (id === "tough") {
+			L.koMul = .55;
+			L.knock = .6;
+			L.grabMul = 2;
+		} else if (id === "shark") {
+			MAPK.forEach((m) => {
+				if (m !== "arena0") L.offMaps.add(m);
+			});
+			L.sharkSecs = 8;
+			L.respawn = 2;
+		} else if (id === "chaos") {
+			L.respawn = .4;
+			L.koMul = 1.7;
+			L.knock = 1.7;
+			L.jump = 1.3;
+		}
 		if (id === "moon") L.gravity = .45;
 		else if (id === "mega") L.knock = 2.6;
 		else if (id === "speed") {
@@ -103491,7 +103526,7 @@ var GameEngine = class GameEngine {
 		p.invUntil = 0;
 		if (this.mode === "ctf") this.dropFlagIfCarried(p, true);
 		p.alive = false;
-		p.respawnAt = now + 1800;
+		p.respawnAt = now + 1800 * (this.LM.respawn || 1);
 		p.respawnSec = 2;
 		p.wp = null;
 		p.frz = false;
@@ -103943,7 +103978,7 @@ var GameEngine = class GameEngine {
 				if (!p.alive || p.ko > now || (p.fj || 0) >= 10 || now > (p.frEnd || 0)) this.thawP(p);
 			}
 			const h = this.P[p.heldBy];
-			if (p.heldBy && h && p.ko <= now && (p.heldT += .05) > 2.5) this.rel(h);
+			if (p.heldBy && h && p.ko <= now && (p.heldT += .05) > 2.5 * (this.LM.grabMul || 1)) this.rel(h);
 			if (this.phase !== "lobby" && p.alive && isWaterMap && !p.shark) {
 				if (p.ty < wy + .12) {
 					const isKoW = p.ko > now || !!p.sharkHold;
@@ -104006,6 +104041,7 @@ var GameEngine = class GameEngine {
 			wt: this.LM.winTo | 0,
 			gv: this.LM.gravity || 1,
 			sv: this.LM.speed || 1,
+			jv: this.LM.jump || 1,
 			mt: performance.now() / 1e3,
 			p: ps.map((q) => [
 				q.id,
@@ -104685,7 +104721,7 @@ var GameEngine = class GameEngine {
 						sound.splash();
 					}
 				} else if (this.me.coy > 0) {
-					this.me.vy = 9;
+					this.me.vy = 9 * (this.LM.jump || 1);
 					sound.jumpSfx(false);
 					this.me.sup = null;
 					this.me.coy = 0;
@@ -105226,6 +105262,7 @@ var GameEngine = class GameEngine {
 				})
 			});
 			if (this.phase !== "lobby") {
+				this.hazards.levelMs = (this.LM.sharkSecs || 15) * 1e3;
 				this.hazards.updateHost(dt, nowWall, this.phase, this.world.solids[this.phase], psList, {
 					onHit: (pid, ang, dmg, kb, vy) => {
 						const q = this.P[pid];
@@ -105642,11 +105679,15 @@ function App() {
 	const [rulesOpen, setRulesOpen] = (0, import_react.useState)(false);
 	const [rulesTab, setRulesTab] = (0, import_react.useState)("presets");
 	const rh = import_react.createElement;
+	const logo = (scale) => rh("div", { className: "flex flex-col items-center select-none", style: { lineHeight: 1 } },
+		rh("div", { className: "font-display font-black", style: { fontSize: (0.8 * scale) + "rem", letterSpacing: "0.55em", paddingLeft: "0.55em", color: "#67e8f9", opacity: 0.95 } }, "UNSTABLE"),
+		rh("div", { className: "font-display font-black", style: { fontSize: (2.9 * scale) + "rem", letterSpacing: "-0.01em", marginTop: (0.25 * scale) + "rem", backgroundImage: "linear-gradient(180deg,#fef3c7 0%,#fcd34d 45%,#f59e0b 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 3px 0 rgba(120,53,15,0.55))" } }, "CREATURES"),
+		rh("div", { style: { marginTop: (0.55 * scale) + "rem", width: (9 * scale) + "rem", height: "3px", borderRadius: "3px", backgroundImage: "linear-gradient(90deg,transparent,#fcd34d,transparent)" } }));
 	const renderRules = (snap, onClose) => {
 		const mapsList = MAPK.filter((m) => m !== "arena13" && m !== "arena14");
 		const mapsOn = mapsList.filter((m) => !snap.offMaps.includes(m)).length;
 		const wepsOn = WEPL.filter((k) => !snap.offWeps.includes(k)).length;
-		const matchChanged = snap.lmWinTo > 0 || !!snap.lmStartWp || snap.lmPk !== 1 || snap.lmGrav !== 1 || snap.lmSpd !== 1 || snap.lmKnock !== 1 || snap.lmLives !== 3 || snap.lmKoT !== 5;
+		const matchChanged = snap.lmWinTo > 0 || !!snap.lmStartWp || snap.lmPk !== 1 || snap.lmGrav !== 1 || snap.lmSpd !== 1 || snap.lmKnock !== 1 || snap.lmLives !== 3 || snap.lmKoT !== 5 || snap.lmJump !== 1 || snap.lmKo !== 1 || snap.lmResp !== 1 || snap.lmGrab !== 1 || snap.lmShark !== 15;
 		const tabs = [["presets", "⭐", "Presets", ""], ["match", "⚙", "Match", matchChanged ? "•" : ""], ["maps", "🗺", "Maps", mapsOn + "/" + mapsList.length], ["weps", "🔫", "Weapons", wepsOn + "/" + WEPL.length]];
 		const chip = (on, label, onClick, key) => rh("button", { key, onClick, className: "flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-sm cursor-pointer border transition " + (on ? "bg-emerald-700/50 border-emerald-400/50 text-white" : "bg-slate-800/70 border-white/10 text-slate-500") }, rh("span", { className: "w-5 h-5 shrink-0 rounded-md flex items-center justify-center text-xs font-black " + (on ? "bg-emerald-400 text-slate-950" : "bg-slate-700 text-slate-400") }, on ? "✓" : ""), rh("span", { className: on ? "" : "line-through" }, label));
 		const btn = "px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 text-xs font-bold cursor-pointer";
@@ -105662,7 +105703,11 @@ function App() {
 			preset("gadgets", "👻", "Ghost & Paint", "Only Ghost Watch, Paint Gun and Bubble Shield, with fast respawns."),
 			preset("moon", "🌙", "Moon Party", "Low gravity. Huge floaty jumps."),
 			preset("mega", "💥", "Mega Knockback", "Every hit sends you flying across the map."),
-			preset("speed", "⚡", "Speed Run", "Everyone runs faster and weapons respawn quickly."));
+			preset("speed", "⚡", "Speed Run", "Everyone runs faster and weapons respawn quickly."),
+			preset("bouncy", "🦘", "Bouncy Party", "Floaty gravity and huge jumps."),
+			preset("tough", "🛡", "Tough Guys", "Harder to knock out, tiny knockback, grabs last longer."),
+			preset("shark", "🦈", "Shark Attack", "Pirate Deck only. Sharks grow fast and respawns are slow."),
+			preset("chaos", "🌀", "Chaos Mode", "Instant respawns, easy KOs, big knockback and jumps."));
 		else if (rulesTab === "match") content = rh("div", { className: "flex flex-col gap-2" },
 			row("w", "🏁", "First to", "Points needed to win the match", snap.lmWinTo > 0 ? snap.lmWinTo + " points" : "Default", () => eng?.cycleWinTo()),
 			row("s", "🎒", "Start with", "Weapon everyone gets each round", snap.lmStartWp ? (WI[snap.lmStartWp] || "") + " " + WN[snap.lmStartWp] : "Nothing", () => eng?.cycleStartWp()),
@@ -105672,6 +105717,11 @@ function App() {
 			row("k", "💥", "Knockback", "How far hits send you flying", snap.lmKnock === 1 ? "Normal" : snap.lmKnock > 2 ? "Mega" : snap.lmKnock > 1 ? "Big" : "Tiny", () => eng?.cycleRule("knock", [1, 1.7, 2.6, .6])),
 			row("l", "❤", "Lives (Stock Battle)", "Lives each player gets per round", snap.lmLives + (snap.lmLives === 1 ? " life" : " lives"), () => eng?.cycleRule("lives", [3, 1, 2, 5, 10])),
 			row("t", "🎯", "KOs to win (KO Race)", "Knockouts needed to win a round", snap.lmKoT + " KOs", () => eng?.cycleRule("koTarget", [5, 3, 10, 15, 25])),
+			row("j", "🦘", "Jump power", "How high everyone jumps", snap.lmJump === 1 ? "Normal" : snap.lmJump < 1 ? "Low" : snap.lmJump > 1.4 ? "Super" : "High", () => eng?.cycleRule("jump", [1, 1.25, 1.6, .8])),
+			row("ko", "🥊", "KO toughness", "How many hits it takes to knock someone out", snap.lmKo === 1 ? "Normal" : snap.lmKo < 1 ? "Tough" : "Easy", () => eng?.cycleRule("koMul", [1, 1.6, .55])),
+			row("r", "⏳", "Respawn time", "How long you wait after being knocked out", snap.lmResp === 1 ? "Normal" : snap.lmResp < 1 ? "Quick" : "Slow", () => eng?.cycleRule("respawn", [1, .4, 2, 3.5])),
+			row("gr", "🤝", "Grab hold time", "How long a grab lasts before they wiggle free", snap.lmGrab === 1 ? "Normal" : snap.lmGrab < 1 ? "Short" : snap.lmGrab > 3 ? "Very long" : "Long", () => eng?.cycleRule("grabMul", [1, .5, 2, 4])),
+			row("sh", "🦈", "Shark growth (Pirate Deck)", "How often dead players' sharks level up", snap.lmShark === 15 ? "Every 15s" : "Every " + snap.lmShark + "s", () => eng?.cycleRule("sharkSecs", [15, 8, 25, 40])),
 			rh("div", { key: "mh", className: "text-xs text-slate-500 pt-1" }, "Lives and KOs only matter in the Stock Battle and KO Race modes."));
 		else if (rulesTab === "maps") content = rh("div", null,
 			rh("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" }, rh("div", { className: "text-sm text-slate-300" }, mapsOn + " of " + mapsList.length + " maps on"), rh("div", { className: "flex gap-1.5" }, rh("button", { onClick: () => eng?.mapsAll(), className: btn }, "All on"), solo)),
@@ -105930,10 +105980,7 @@ function App() {
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "w-full max-w-xl rounded-2xl bg-slate-900/95 border border-white/15 shadow-2xl p-6 sm:p-8 flex flex-col items-center",
 						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-								className: "font-display text-4xl sm:text-5xl font-black tracking-tight text-amber-300 drop-shadow-md text-center",
-								children: "UNSTABLE CREATURES"
-							}),
+							logo(1.15),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "text-slate-300 text-sm sm:text-base mt-1 text-center",
 								children: "3D Physics Party Brawler — Fight, Grab & Survive 13 Arenas"
@@ -105991,7 +106038,7 @@ function App() {
 											onMouseEnter: () => eng?.setMenuFocus(2),
 											onClick: () => eng?.openSubModal("controls"),
 											className: `py-2.5 px-3 rounded-xl font-semibold text-sm bg-slate-800 hover:bg-slate-700 border border-white/10 transition cursor-pointer flex items-center justify-center ${snap.menuFocusIdx === 2 ? "pad-focus" : ""}`,
-											children: [renderXboxBadge("X"), " Controls & Weapons"]
+											children: "Controls & Weapons"
 										}), false && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											onMouseEnter: () => eng?.setMenuFocus(3),
 											onClick: () => eng?.openSubModal("friends"),
@@ -106009,7 +106056,7 @@ function App() {
 								className: "mt-3 text-rose-400 text-sm font-medium text-center",
 								children: snap.err
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							snap.padConnected && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "w-full mt-5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "flex flex-wrap items-center gap-3",
@@ -107312,10 +107359,7 @@ function App() {
 					className: "w-full max-w-md rounded-2xl bg-slate-900/95 border border-amber-300/40 shadow-2xl p-8 flex flex-col items-center text-center",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-14 h-14 rounded-2xl border-4 border-amber-300/30 border-t-amber-300 animate-spin mb-4" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "font-display text-2xl sm:text-3xl font-black tracking-tight text-amber-300",
-							children: "UNSTABLE CREATURES"
-						}),
+						logo(0.9),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "font-display text-lg font-bold text-white mt-2",
 							children: snap?.loadingLabel || "Preparing Arenas & Textures…"
