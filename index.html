@@ -99510,7 +99510,7 @@ var GameEngine = class GameEngine {
 		this.codeCursor = 0;
 		this.pauseOpen = false;
 		this.pauseIdx = 0;
-		this.touchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+		this.touchDevice = ("ontouchstart" in window || navigator.maxTouchPoints > 0) && !(window.matchMedia && window.matchMedia("(pointer:fine)").matches);
 		this.lastTouch = 0;
 		this.jt = null;
 		this.ct = null;
@@ -99624,7 +99624,8 @@ var GameEngine = class GameEngine {
 			}
 			const kb = this.bindings.kb;
 			if (k === " " || k === kb.jump) e.preventDefault();
-			if (this.KBC) this.withCtx(this.KBC, () => {
+			const kctx = this.kbCtx();
+			if (kctx) this.withCtx(kctx, () => {
 				this.keys[k] = true;
 				if (k === kb.jump) this.keys[" "] = true;
 				if (k === kb.lift) this.keys.shift = true;
@@ -99657,7 +99658,8 @@ var GameEngine = class GameEngine {
 		this.onKeyUp = (e) => {
 			const k = e.key.toLowerCase();
 			const kb = this.bindings.kb;
-			if (this.KBC) this.withCtx(this.KBC, () => {
+			const kctx = this.kbCtx();
+			if (kctx) this.withCtx(kctx, () => {
 				this.keys[k] = false;
 				if (k === kb.jump) this.keys[" "] = false;
 				if (k === kb.lift) this.keys.shift = false;
@@ -99686,7 +99688,8 @@ var GameEngine = class GameEngine {
 			});
 		};
 		this.onWindowBlur = () => {
-			if (this.KBC) this.withCtx(this.KBC, () => {
+			const kctx = this.kbCtx();
+			if (kctx) this.withCtx(kctx, () => {
 				for (const k of Object.keys(this.keys)) this.keys[k] = false;
 				this.hand(0, false);
 				this.hand(1, false);
@@ -105437,6 +105440,9 @@ var GameEngine = class GameEngine {
 				if (e.button === 2) this.hand(1, true);
 			});
 		});
+	}
+	kbCtx() {
+		return this.KBC || (this.locals || []).find((L) => L.pad === "touch") || null;
 	}
 	touchJoystickStart(id, x, y) {
 		this.lastTouch = Date.now();
