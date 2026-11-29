@@ -99931,6 +99931,7 @@ var GameEngine = class GameEngine {
 			micOK: sound.micOK,
 			panes,
 			touchDevice: this.touchDevice && !window.matchMedia("(pointer:fine)").matches,
+			meShark: !!(this.P[this.myId] && this.P[this.myId].shark),
 			padConnected: padKeys.length > 0,
 			padCount: padKeys.length,
 			menuFocusIdx: this.menuFocusIdx,
@@ -107191,13 +107192,18 @@ function App() {
 						bottom: "max(0.75rem, env(safe-area-inset-bottom))"
 					},
 					children: [
-						["G", "GRAB"],
-						["P", "PICK UP"],
-						["J", "JUMP"],
-						["H", "HEAD"],
-						["K", "KICK"],
-						["S", "LIFT"],
-						["F", "FIRE"]
+						...(snap.meShark ? [
+							["F", "BITE"],
+							["J", "LEAP"]
+						] : [
+							["G", "GRAB"],
+							["P", "PICK UP"],
+							["J", "JUMP"],
+							["H", "HEAD"],
+							["K", "KICK"],
+							["S", "LIFT"],
+							["F", "FIRE"]
+						])
 					].map(([code, lbl]) => {
 						const press = (e) => {
 							e.preventDefault();
@@ -107216,7 +107222,23 @@ function App() {
 							onPointerUp: release,
 							onPointerCancel: release,
 							onContextMenu: (e) => e.preventDefault(),
-							style: code === "G" ? {
+							style: snap.meShark && code === "F" ? {
+								gridColumn: "span 3",
+								padding: "2rem 0",
+								background: "rgba(244, 63, 94, 0.95)",
+								borderColor: "#fecdd3",
+								color: "#ffffff",
+								fontSize: "1.25rem",
+								letterSpacing: "0.08em"
+							} : snap.meShark && code === "J" ? {
+								gridColumn: "span 3",
+								padding: "1.2rem 0",
+								background: "rgba(56, 189, 248, 0.92)",
+								borderColor: "#e0f2fe",
+								color: "#020617",
+								fontSize: "1rem",
+								letterSpacing: "0.06em"
+							} : code === "G" ? {
 								gridColumn: "span 3",
 								padding: "1.6rem 0",
 								background: "rgba(252, 211, 77, 0.95)",
@@ -107233,7 +107255,7 @@ function App() {
 								fontSize: "0.875rem",
 								letterSpacing: "0.04em"
 							} : { padding: "0.95rem 0" },
-							className: `touch-btn rounded-xl border font-bold ${code === "G" || code === "P" ? "" : "bg-slate-900/80 border-white/25 text-white text-xs"}`,
+							className: `touch-btn rounded-xl border font-bold ${code === "G" || code === "P" || snap.meShark ? "" : "bg-slate-900/80 border-white/25 text-white text-xs"}`,
 							children: lbl
 						}, code);
 					})
