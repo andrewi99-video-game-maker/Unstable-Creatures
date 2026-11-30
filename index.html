@@ -14274,7 +14274,9 @@ var MAPK = [
 	"arena15",
 	"arena16",
 	"arena17",
-	"arena18"
+	"arena18",
+	"arena19",
+	"arena20"
 ];
 var FOOT_SURF = {
 	arena0: "fsWood",
@@ -14283,7 +14285,9 @@ var FOOT_SURF = {
 	arena6: "fsGrass",
 	arena14: "fsGrass",
 	arena17: "fsGrass",
-	arena18: "fsGrass"
+	arena18: "fsGrass",
+	arena19: "fsWood",
+	arena20: "fsGrass"
 };
 var MAPN = {
 	arena0: "Pirate Deck",
@@ -14304,7 +14308,9 @@ var MAPN = {
 	arena15: "Spinner Circles",
 	arena16: "Road Rage",
 	arena17: "Zombie Apocalypse",
-	arena18: "Goat Apocalypse"
+	arena18: "Goat Apocalypse",
+	arena19: "Jet Ski Rush",
+	arena20: "Colosseum"
 };
 var MAP_HAZARD_NAME = {
 	arena0: "Pirate Armada Cannons",
@@ -14323,7 +14329,9 @@ var MAP_HAZARD_NAME = {
 	arena15: "Floor Drop & Spinning Arm",
 	arena16: "Highway Car Hopping",
 	arena17: "Undead Respawns",
-	arena18: "Zombie Goats Bursting Out"
+	arena18: "Zombie Goats Bursting Out",
+	arena19: "Chasing Sharks",
+	arena20: "Last Man Standing"
 };
 var MAP_THEME = {
 	lobby: {
@@ -14493,6 +14501,26 @@ var MAP_THEME = {
 		hemiSky: "#fdba74",
 		hemiGround: "#1f2937"
 	},
+	arena20: {
+		skyTop: "#1e3a8a",
+		skyMid: "#60a5fa",
+		skyBot: "#fde68a",
+		fog: "#bfdbfe",
+		sunColor: "#fff7ed",
+		hemiSky: "#bfdbfe",
+		hemiGround: "#78716c"
+	},
+	arena19: {
+		skyTop: "#075985",
+		skyMid: "#0ea5e9",
+		skyBot: "#fed7aa",
+		fog: "#7dd3fc",
+		sunColor: "#fff7ed",
+		hemiSky: "#bae6fd",
+		hemiGround: "#0369a1",
+		water: true,
+		waterColor: "#0891b2"
+	},
 	arena18: {
 		skyTop: "#1e1b4b",
 		skyMid: "#9a3412",
@@ -14519,7 +14547,8 @@ var MODE_LABELS = {
 	koth: "Capture Zone",
 	kothteam: "Team Capture Zone",
 	stock: "Stock Battle (Lives)",
-	score: "KO Race"
+	score: "KO Race",
+	lms: "Last Man Standing (Health)"
 };
 var PAD_BIND_LABELS = {
 	a: "A",
@@ -53695,6 +53724,56 @@ function holdCrateFlag(c, h, l = false) {
 	c.lift = !!h && !!l;
 	c.s.held = c.lift;
 }
+function mkJetSkiMesh(ci) {
+	const cols = ["#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#14b8a6", "#eab308"];
+	const col = cols[(((ci | 0) - 1) % 8 + 8) % 8];
+	const g = new Group();
+	const hullMat = new MeshStandardMaterial({ color: col, roughness: .35, metalness: .15 });
+	const darkMat = new MeshStandardMaterial({ color: "#0f172a", roughness: .6 });
+	const whiteMat = new MeshStandardMaterial({ color: "#f8fafc", roughness: .4 });
+	const hull = new Mesh(new BoxGeometry(1.05, .42, 2.5), hullMat);
+	hull.position.set(0, .05, 0);
+	hull.castShadow = true;
+	g.add(hull);
+	const nose = new Mesh(new BoxGeometry(.8, .34, .9), hullMat);
+	nose.position.set(0, .12, 1.45);
+	nose.rotation.x = -.25;
+	g.add(nose);
+	const stripe = new Mesh(new BoxGeometry(1.08, .05, 2.2), whiteMat);
+	stripe.position.set(0, .28, 0);
+	g.add(stripe);
+	const seat = new Mesh(new BoxGeometry(.7, .22, 1.1), darkMat);
+	seat.position.set(0, .36, -.35);
+	g.add(seat);
+	const post = new Mesh(new CylinderGeometry(.06, .06, .8, 8), darkMat);
+	post.position.set(0, .7, .72);
+	g.add(post);
+	const bar = new Mesh(new CylinderGeometry(.05, .05, 1.1, 8), whiteMat);
+	bar.rotation.z = Math.PI / 2;
+	bar.position.set(0, 1.1, .72);
+	g.add(bar);
+	const shield = new Mesh(new BoxGeometry(.7, .4, .06), new MeshStandardMaterial({ color: "#7dd3fc", transparent: true, opacity: .55, roughness: .1 }));
+	shield.position.set(0, .95, 1);
+	shield.rotation.x = -.5;
+	g.add(shield);
+	return g;
+}
+function mkSharkWaveMesh(hw) {
+	const g = new Group();
+	const wall = new Mesh(new BoxGeometry(hw * 2, 3.6, 2.2), new MeshStandardMaterial({ color: "#38bdf8", transparent: true, opacity: .62, roughness: .15, emissive: "#0ea5e9", emissiveIntensity: .25 }));
+	wall.position.set(0, .9, 0);
+	g.add(wall);
+	const foam = new Mesh(new BoxGeometry(hw * 2, .5, 3.2), new MeshStandardMaterial({ color: "#f8fafc", roughness: .5 }));
+	foam.position.set(0, 2.8, .3);
+	g.add(foam);
+	const n = Math.max(3, Math.round(hw * 2 / 5.5));
+	for (let i = 0; i < n; i++) {
+		const sk = mkSharkMesh(2.2, true);
+		sk.position.set(-hw + (i + .5) * (hw * 2 / n), -.2, 3.6);
+		g.add(sk);
+	}
+	return g;
+}
 function buildWorlds(scene) {
 	const groups = {};
 	const solids = {};
@@ -55409,6 +55488,61 @@ function buildWorlds(scene) {
 		PKS[g] = [["bomb", 7.5, 1], ["banana", -7.5, -1], ["hook", 1, 8.5], ["sniper", -1, -8.5], ["paint", 14, -3], ["shield", -14, 3]];
 		SPW[g] = Array.from({ length: 8 }, (_, i) => [Math.round(Math.sin(i * Math.PI / 4 + .39) * 9.5 * 2) / 2, Math.round(Math.cos(i * Math.PI / 4 + .39) * 9.5 * 2) / 2]);
 	}
+	{
+		const g = "arena19";
+		const oc = createAnimatedOcean("#0891b2");
+		oc.mesh.position.y = -.82;
+		groups[g].add(oc.mesh);
+		oceans[g] = oc;
+		slab(g, 0, 0, 0, 14, 14, woodDeckTex, "#45240d");
+		for (const [x, z, w, d] of [[11.5, 0, 9, 3.6], [-11.5, 0, 9, 3.6], [0, 11.5, 3.6, 9], [0, -11.5, 3.6, 9]]) slab(g, x, 0, z, w, d, woodDeckTex, "#45240d");
+		box(g, 0, 1.2, 0, 3.2, 1.2, 3.2, "#1d4ed8", false, woodDeckTex);
+		for (const [x, z] of [[7.2, 2], [7.2, -2], [-7.2, 2], [-7.2, -2], [2, 7.2], [-2, 7.2], [2, -7.2], [-2, -7.2], [15.6, 1.6], [15.6, -1.6], [-15.6, 1.6], [-15.6, -1.6], [1.6, 15.6], [-1.6, 15.6], [1.6, -15.6], [-1.6, -15.6]]) prop(g, new CylinderGeometry(.2, .24, 2.4, 8), M("#78350f", .9), x, .5, z, 0, 0, 0);
+		for (let i = 0; i < 26; i++) {
+			const a = i / 26 * Math.PI * 2;
+			prop(g, new SphereGeometry(.7, 10, 8), M(i % 2 ? "#ef4444" : "#f8fafc", .5), Math.cos(a) * 42, -.7, Math.sin(a) * 42, 0, 0, 0, false);
+		}
+		for (let i = 0; i < 9; i++) {
+			const a = i / 9 * Math.PI * 2 + .3;
+			const h = 5 + i % 3 * 2.2;
+			prop(g, new ConeGeometry(4 + i % 2 * 1.5, h, 7), M("#475569", .9), Math.cos(a) * 49, -1.2 + h * .4, Math.sin(a) * 49, 0, a, 0, false);
+		}
+		prop(g, new CylinderGeometry(1.6, 2.3, 12, 12), M("#f8fafc", .6), -30, 4.5, -26, 0, 0, 0);
+		prop(g, new ConeGeometry(2.1, 2.2, 12), M("#dc2626", .6), -30, 11.6, -26, 0, 0, 0);
+		light(g, 0, 9, 0, "#fde68a", 1.4, 60);
+		light(g, 12, 4, 0, "#38bdf8", 1, 30);
+		light(g, -12, 4, 0, "#38bdf8", 1, 30);
+		MC[g] = [[3.6, 3.6], [-3.6, -3.6]];
+		PKS[g] = [["bomb", 5.2, 0], ["banana", -5.2, 0], ["hook", 0, 5.2], ["sniper", 0, -5.2], ["paint", 11.5, 0], ["shield", -11.5, 0]];
+		SPW[g] = Array.from({ length: 8 }, (_, i) => [Math.round(Math.sin(i * Math.PI / 4) * 4.8 * 2) / 2, Math.round(Math.cos(i * Math.PI / 4) * 4.8 * 2) / 2]);
+	}
+	{
+		const g = "arena20";
+		const st = createStoneTileTextures("#c7b79a", "#a8946f", 12, "#e7dcc4");
+		const wallTex = createStoneTileTextures("#a8a29e", "#78716c", 8, "#d6d3d1");
+		slab(g, 0, 0, 0, 70, 70, st, "#78716c");
+		box(g, 0, 14, -36.5, 76, 14, 3, "#a8a29e", false, wallTex, "#78716c");
+		box(g, 0, 14, 36.5, 76, 14, 3, "#a8a29e", false, wallTex, "#78716c");
+		box(g, -36.5, 14, 0, 3, 14, 76, "#a8a29e", false, wallTex, "#78716c");
+		box(g, 36.5, 14, 0, 3, 14, 76, "#a8a29e", false, wallTex, "#78716c");
+		box(g, 0, 1.5, 0, 14, 1.5, 14, "#d6d3d1", false, wallTex, "#a8a29e");
+		for (const sgn of [1, -1]) {
+			box(g, 0, .5, sgn * 10.2, 5, .5, 3.4, "#d6d3d1", false, wallTex, "#a8a29e");
+			box(g, 0, 1, sgn * 7.75, 5, 1, 1.5, "#d6d3d1", false, wallTex, "#a8a29e");
+			box(g, sgn * 10.2, .5, 0, 3.4, .5, 5, "#d6d3d1", false, wallTex, "#a8a29e");
+			box(g, sgn * 7.75, 1, 0, 1.5, 1, 5, "#d6d3d1", false, wallTex, "#a8a29e");
+		}
+		for (const [x, z] of [[17, 17], [-17, 17], [17, -17], [-17, -17]]) box(g, x, 7, z, 2.6, 7, 2.6, "#a8a29e", false, wallTex, "#78716c");
+		for (const [x, z] of [[25, 8], [-25, -8], [8, -25], [-8, 25], [25, -14], [-25, 14], [14, 25], [-14, -25]]) box(g, x, 1.6, z, 3.4, 1.6, 3.4, "#c2b280", false, wallTex, "#a8946f");
+		for (const [x, z] of [[-33.8, -33.8], [33.8, -33.8], [-33.8, 33.8], [33.8, 33.8]]) {
+			prop(g, new CylinderGeometry(.35, .45, 3, 8), M("#57534e", .9), x * .97, 1.5, z * .97, 0, 0, 0);
+			light(g, x * .94, 4.2, z * .94, "#fbbf24", 1.1, 40);
+		}
+		light(g, 0, 14, 0, "#fff7ed", 1.6, 90);
+		MC[g] = [[0, 0, 1.5], [12, 4], [-12, -4], [4, -12], [-4, 12], [22, 22], [-22, 22], [22, -22], [-22, -22], [28, 0], [-28, 0], [0, 28], [0, -28]];
+		PKS[g] = [["bomb", 20, 0], ["banana", -20, 0], ["hook", 0, 20], ["sniper", 0, -20], ["shield", 5, 5], ["bomb", -5, -5], ["banana", 28, 20], ["hook", -28, -20], ["shield", 20, -28], ["sniper", -20, 28], ["bomb", 30, -4], ["banana", -30, 4]];
+		SPW[g] = Array.from({ length: 10 }, (_, i) => [Math.round(Math.sin(i * Math.PI / 5) * 28 * 2) / 2, Math.round(Math.cos(i * Math.PI / 5) * 28 * 2) / 2]);
+	}
 	const se = (H, p) => (x, z) => Math.pow(Math.abs(x) / H, p) + Math.pow(Math.abs(z) / H, p) <= 1;
 	const shipShape = (x, z) => {
 		let hw;
@@ -55806,7 +55940,7 @@ function buildWorlds(scene) {
 		});
 	});
 	MAPK.forEach((g) => {
-		const isWater = g === "arena0" || g === "arena1";
+		const isWater = g === "arena0" || g === "arena1" || g === "arena19";
 		const isCyber = g === "arena2" || g === "arena5" || g === "arena10";
 		const isLava = g === "arena3";
 		for (let i = 0; i < 10; i++) {
@@ -56299,7 +56433,130 @@ var HazardSystem = class {
 		}
 		this.entities = this.entities.filter((e) => !e.gone).concat(born);
 	}
+	simJetSki(dt, now, players, cb) {
+		this.fallenTiles.clear();
+		this.warnTiles.clear();
+		this.riseTiles.clear();
+		const WY = -.82;
+		if (this._skiRound !== this.startTime) {
+			this._skiRound = this.startTime;
+			this.entities = [];
+			const spots = [[12, 3.4, Math.PI / 2], [12, -3.4, Math.PI / 2], [-12, 3.4, -Math.PI / 2], [-12, -3.4, -Math.PI / 2], [3.4, 12, 0], [-3.4, -12, Math.PI]];
+			spots.forEach(([x, z, a], i) => this.entities.push({ id: this.nextId++, kind: "ski", x, y: WY + .08, z, vx: 0, vy: 0, vz: 0, r: i + 1, ang: a, phase: 0 }));
+		}
+		const secs = (this.levelMs || 15e3) * 1.2;
+		const lvl = Math.min(12, 1 + Math.floor((now - this.startTime) / secs));
+		this.level = lvl;
+		const alivePs = players.filter((p) => p.alive && !p.shark && !p.zombie);
+		for (const s of this.entities) {
+			if (s.kind !== "ski") continue;
+			const rd = s.phase ? alivePs.find((p) => p.id === s.phase) : null;
+			if (rd) {
+				s.x = rd.tx;
+				s.z = rd.tz;
+				s.ang = rd.try || 0;
+				s.y = WY + .08;
+			} else {
+				s.phase = 0;
+				s.y = WY + .08 + Math.sin(now * .003 + s.id) * .05;
+			}
+		}
+		if (!this.wv || this.wv.t0 !== this.startTime) this.wv = { t0: this.startTime, next: this.startTime + 14e3, n: 0, e: null, hit: {} };
+		const W = this.wv;
+		if (!W.e && now >= W.next) {
+			const a0 = Math.floor(Math.random() * 8) * Math.PI / 4 + (Math.random() - .5) * .3;
+			W.dx = Math.sin(a0);
+			W.dz = Math.cos(a0);
+			W.s = -95;
+			W.v = Math.min(15, 8.5 + W.n * .8);
+			W.hit = {};
+			W.e = { id: this.nextId++, kind: "wave", x: W.dx * W.s, y: WY, z: W.dz * W.s, vx: 0, vy: 0, vz: 0, r: 26, ang: a0, phase: 0 };
+			this.entities.push(W.e);
+			W.n++;
+			const ox = -W.dx, oz = -W.dz;
+			const from = Math.abs(ox) > Math.abs(oz) ? ox > 0 ? "EAST" : "WEST" : oz > 0 ? "SOUTH" : "NORTH";
+			if (cb.onSay) cb.onSay("🌊 SHARK WAVE FROM THE " + from + "! DRIVE AWAY AND DODGE SIDEWAYS!", 4200);
+		}
+		if (W.e) {
+			W.s += W.v * dt;
+			W.e.x = W.dx * W.s;
+			W.e.z = W.dz * W.s;
+			for (const p of alivePs) {
+				const u = p.tx * W.dx + p.tz * W.dz;
+				const pr = Math.abs(-p.tx * W.dz + p.tz * W.dx);
+				if (Math.abs(u - W.s) < 2.6 && pr < 27 && p.ty < 3.4 && !(W.hit[p.id] > now)) {
+					W.hit[p.id] = now + 4e3;
+					cb.onFx("splash", p.tx, -.6, p.tz);
+					cb.onHit(p.id, W.e.ang, 100, 34, 7);
+				}
+			}
+			if (W.s > 95) {
+				this.entities = this.entities.filter((e) => e !== W.e);
+				W.e = null;
+				W.next = now + Math.max(16e3, 3e4 - W.n * 2200);
+			}
+		}
+		const desired = Math.min(5, 2 + Math.floor((lvl - 1) * .5));
+		const sharks = this.entities.filter((e) => e.kind === "shark");
+		if (sharks.length < desired && now - this.lastSpawn > 3500 && now - this.startTime > 2500) {
+			this.lastSpawn = now;
+			const a = Math.random() * Math.PI * 2;
+			const sh = { id: this.nextId++, kind: "shark", x: Math.cos(a) * 30, y: -1, z: Math.sin(a) * 30, vx: 0, vy: 0, vz: 0, r: .72, ang: a + Math.PI, phase: 0, born: now, hitCd: {} };
+			this.entities.push(sh);
+			sharks.push(sh);
+		}
+		this.statusLabel = `JET SKI RUSH · ${sharks.length} SHARK${sharks.length === 1 ? "" : "S"} HUNTING · LEVEL ${lvl}` + (W.e ? " · 🌊 SHARK WAVE INCOMING!" : "");
+		const inPier = (x, z) => Math.abs(x) < 8 && Math.abs(z) < 8 || Math.abs(x) < 16.8 && Math.abs(z) < 2.7 || Math.abs(z) < 16.8 && Math.abs(x) < 2.7;
+		const wet = alivePs.filter((p) => p.ty < WY + .55);
+		for (const s of sharks) {
+			if (!s.hitCd) s.hitCd = {};
+			let best = null, bd = 1e9;
+			for (const p of wet) {
+				const d = Math.hypot(p.tx - s.x, p.tz - s.z);
+				if (d < bd) {
+					bd = d;
+					best = p;
+				}
+			}
+			const spd = Math.min(12.5, 6 + lvl * .55) * (s.phase === 2 ? .35 : 1);
+			let want;
+			if (best) want = Math.atan2(best.tx - s.x, best.tz - s.z);
+			else {
+				const a2 = Math.atan2(s.z, s.x) + .35;
+				want = Math.atan2(Math.cos(a2) * 24 - s.x, Math.sin(a2) * 24 - s.z);
+			}
+			let da = want - s.ang;
+			da = Math.atan2(Math.sin(da), Math.cos(da));
+			s.ang += Math.max(-3.2 * dt, Math.min(3.2 * dt, da));
+			const nx = s.x + Math.sin(s.ang) * spd * dt;
+			const nz = s.z + Math.cos(s.ang) * spd * dt;
+			if (inPier(nx, nz)) s.ang += (Math.sin(s.ang - Math.atan2(-s.x, -s.z)) >= 0 ? 1 : -1) * 4 * dt;
+			else {
+				s.x = nx;
+				s.z = nz;
+			}
+			const rr = Math.hypot(s.x, s.z);
+			if (rr > 41) {
+				s.x *= 41 / rr;
+				s.z *= 41 / rr;
+			}
+			const close = best && bd < 5;
+			s.y = (s.phase === 2 ? -.5 : close ? -.62 : -.96) + Math.sin(now * .004 + s.id) * .07;
+			if (s.phase === 2 && now - s.born > 600) s.phase = 0;
+			if (best && bd < 1.9 && Math.abs(best.ty - WY) < 2.4 && !(s.hitCd[best.id] > now)) {
+				s.hitCd[best.id] = now + 2600;
+				s.phase = 2;
+				s.born = now;
+				cb.onFx("chomp", s.x, s.y, s.z);
+				cb.onHit(best.id, Math.atan2(best.tx - s.x, best.tz - s.z), 100, 30, 6.5);
+			}
+		}
+	}
 	updateHost(dt, now, phase, solids, players, callbacks) {
+		if (phase === "arena19") {
+			this.simJetSki(dt, now, players, callbacks);
+			return;
+		}
 		if (phase === "arena18") {
 			this.simGoats(dt, now, players, callbacks);
 			return;
@@ -56693,6 +56950,22 @@ var HazardSystem = class {
 				df = Math.atan2(Math.sin(df), Math.cos(df));
 				m.rotation.y += df * k;
 				m.rotation.z = Math.sin(t * 2 + item.tx) * .06;
+			} else if (item.kind === "wave") {
+				let dfw = item.tang - m.rotation.y;
+				dfw = Math.atan2(Math.sin(dfw), Math.cos(dfw));
+				m.rotation.y += dfw * Math.min(1, dt * 20);
+				m.children.forEach((c) => {
+					if (c.tail) c.tail.rotation.y = Math.sin(t * 14 + c.position.x) * .5;
+					if (c.jaw) c.jaw.rotation.x = .25 + Math.sin(t * 7 + c.position.x) * .15;
+				});
+			} else if (item.kind === "ski") {
+				let df = item.tang - m.rotation.y;
+				df = Math.atan2(Math.sin(df), Math.cos(df));
+				m.rotation.y += df * k;
+				if (this.lr && item.tphase === this.lr.id) {
+					m.position.set(this.lr.x, this.lr.y, this.lr.z);
+					m.rotation.y = this.lr.a;
+				}
 			} else if (item.kind === "target") {
 				const s = .65 + item.tphase * .45;
 				m.scale.set(s * item.tr, 1, s * item.tr);
@@ -56725,6 +56998,8 @@ var HazardSystem = class {
 			return g;
 		}
 		if (kind === "ship") return mkPirateShip();
+		if (kind === "ski") return mkJetSkiMesh(r);
+		if (kind === "wave") return mkSharkWaveMesh(r);
 		if (kind === "goat") return mkGoatMesh();
 		if (kind === "shark") return mkSharkMesh(2.5, true);
 		if (kind === "ball") {
@@ -99859,6 +100134,7 @@ var GameEngine = class GameEngine {
 				alive: p ? p.alive : false,
 				dz: p ? Math.min(100, p.dz) : 0,
 				air: Math.round(p ? p.air : L.me.air),
+				hp: p ? Math.round(p.hp ?? 100) : 100,
 				wp: p ? p.wp : null,
 				am: p ? p.am : 0,
 				note: L.noteT > 0 ? L.note : "",
@@ -99919,6 +100195,7 @@ var GameEngine = class GameEngine {
 				respawnSec: p.respawnAt ? Math.max(0, Math.ceil((p.respawnAt - Date.now()) / 1e3)) : 0,
 				dz: Math.min(100, p.dz),
 				air: Math.round(p.air),
+				hp: Math.round(p.hp ?? 100),
 				wp: p.wp,
 				am: p.am,
 				color: p.color,
@@ -99945,6 +100222,7 @@ var GameEngine = class GameEngine {
 			panes,
 			touchDevice: this.touchDevice && !window.matchMedia("(pointer:fine)").matches,
 			meShark: !!(this.P[this.myId] && this.P[this.myId].shark),
+			meSki: !!(this.P[this.myId] && this.P[this.myId].ski),
 			padConnected: padKeys.length > 0,
 			padCount: padKeys.length,
 			menuFocusIdx: this.menuFocusIdx,
@@ -99975,7 +100253,7 @@ var GameEngine = class GameEngine {
 		};
 	}
 	waterLevel(ph = this.phase) {
-		return ph === "arena0" ? -1.65 : ph === "arena1" ? -.82 : -999;
+		return ph === "arena0" ? -1.65 : ph === "arena1" || ph === "arena19" ? -.82 : -999;
 	}
 	applyMapTheme(ph) {
 		if (this.appliedThemePhase === ph) return;
@@ -100226,7 +100504,8 @@ var GameEngine = class GameEngine {
 			"koth",
 			"kothteam",
 			"stock",
-			"score"
+			"score",
+			"lms"
 		];
 		this.LM.mode = modes[(modes.indexOf(this.LM.mode) + 1) % modes.length];
 		sound.uiClick(600);
@@ -101162,7 +101441,7 @@ var GameEngine = class GameEngine {
 				} else this.moff += (tg - this.moff) * .1;
 			}
 			const isLoc = (id) => this.locals.some((L) => L.id === id);
-			m.p.forEach(([id, x, y, z, ry, a, sc, dz, wp, am, rs, air]) => {
+			m.p.forEach(([id, x, y, z, ry, a, sc, dz, wp, am, rs, air, hpv]) => {
 				const p = this.P[id];
 				if (!p) return;
 				p.score = sc;
@@ -101174,6 +101453,7 @@ var GameEngine = class GameEngine {
 				}
 				if (this.isHost) return;
 				p.dz = dz;
+				if (typeof hpv === "number") p.hp = hpv;
 				p.wp = KW[wp] || null;
 				p.am = am;
 				if (!isLoc(id)) {
@@ -101239,7 +101519,7 @@ var GameEngine = class GameEngine {
 			if (m.st && this.me.ko <= 0) this.me.stun = Math.max(this.me.stun, m.st);
 			if (t === "blow" && m.st) sound.vortexBlast();
 		} else if (t === "sbite") {
-			if (this.me.spec) return;
+			if (this.me.spec || typeof m.x !== "number") return;
 			this.me.sharkHold = {
 				x: m.x,
 				y: m.y,
@@ -101456,6 +101736,23 @@ var GameEngine = class GameEngine {
 		} else if (t === "inv") {
 			const iq = this.P[m.id];
 			if (iq) iq.invUntil = Date.now() + (m.ms || 6e3);
+		} else if (t === "ski") {
+			const sq = this.P[m.id];
+			if (sq) sq.ski = m.ski | 0;
+			if (m.id === this.myId) {
+				if (m.ski) {
+					this.me.ski = m.ski | 0;
+					this.me.skiYaw = m.a ?? this.me.ry;
+					this.me.skiSp = 0;
+					this.me.skiJk = true;
+					this.me.x = m.x;
+					this.me.z = m.z;
+					this.me.y = this.waterLevel() + .35;
+					this.me.vx = this.me.vz = this.me.vy = 0;
+					this.me.sup = null;
+					this.psay("JET SKI! Stick = steer · JUMP = hop off · ram others!", 3e3);
+				} else this.me.ski = 0;
+			}
 		} else if (t === "shark") {
 			const sq = this.P[m.id];
 			if (sq) {
@@ -101463,7 +101760,7 @@ var GameEngine = class GameEngine {
 				setSharkLook(sq.g, !!m.on);
 				if (m.on && m.id === this.myId) this.psay("YOU ARE A SHARK! SPACE = LEAP · F = BITE", 3e3);
 			}
-		} else if (t === "sbite") {
+		} else if (t === "sbitea") {
 			const sq = this.P[m.id];
 			if (sq) sq.g.biteAt = performance.now();
 		} else if (t === "zomb") {
@@ -101571,14 +101868,14 @@ var GameEngine = class GameEngine {
 		return this.mode === "team" || this.mode === "ctf" || this.mode === "koth" && !!this.zt;
 	}
 	pickMap() {
-		const special = { ctf: "arena13", koth: "arena14" };
+		const special = { ctf: "arena13", koth: "arena14", lms: "arena20" };
 		if (special[this.mode]) return special[this.mode];
-		if (this.LM.map !== "random" && MAPK.includes(this.LM.map) && this.LM.map !== "arena13" && this.LM.map !== "arena14") return this.LM.map;
+		if (this.LM.map !== "random" && MAPK.includes(this.LM.map) && this.LM.map !== "arena13" && this.LM.map !== "arena14" && this.LM.map !== "arena20") return this.LM.map;
 		const pool = [];
 		for (const m of MAPK) {
-			if (m === "arena13" || m === "arena14" || this.LM.offMaps.has(m)) continue;
+			if (m === "arena13" || m === "arena14" || m === "arena20" || this.LM.offMaps.has(m)) continue;
 			pool.push(m);
-			if (m !== "arena1") pool.push(m);
+			if (m !== "arena1" && m !== "arena19") pool.push(m);
 		}
 		if (!pool.length) pool.push("arena2");
 		let k;
@@ -101717,6 +102014,7 @@ var GameEngine = class GameEngine {
 			p.respawnAt = void 0;
 			p.respawnSec = 0;
 			p.dz = 0;
+			p.hp = 100;
 			p.air = 100;
 			p.ko = 0;
 			p.hold = null;
@@ -101726,6 +102024,10 @@ var GameEngine = class GameEngine {
 			if (p.shark) {
 				p.shark = false;
 				this.bcast({ t: "shark", id: p.id, on: false });
+			}
+			if (p.ski) {
+				p.ski = 0;
+				this.bcast({ t: "ski", id: p.id, ski: 0 });
 			}
 			p.kos = 0;
 			p.lives = this.LM.lives || 3;
@@ -101794,6 +102096,10 @@ var GameEngine = class GameEngine {
 				p.shark = false;
 				this.bcast({ t: "shark", id: p.id, on: false });
 			}
+			if (p.ski) {
+				p.ski = 0;
+				this.bcast({ t: "ski", id: p.id, ski: 0 });
+			}
 		});
 		this.weapons.clearAll();
 		this.hazards.reset(Date.now());
@@ -101836,6 +102142,7 @@ var GameEngine = class GameEngine {
 		}
 	}
 	grab(p) {
+		if (p.shark) return;
 		let best = null;
 		let bd = 2.3;
 		const fx = Math.sin(p.try);
@@ -101850,7 +102157,7 @@ var GameEngine = class GameEngine {
 			}
 		};
 		Object.values(this.P).forEach((q) => {
-			if (q !== p && q.alive && !q.heldBy && !q.hold && !q.sharkHold) test(q.tx, q.ty, q.tz, {
+			if (q !== p && q.alive && !q.shark && !q.heldBy && !q.hold && !q.sharkHold) test(q.tx, q.ty, q.tz, {
 				k: "p",
 				id: q.id
 			});
@@ -101885,8 +102192,11 @@ var GameEngine = class GameEngine {
 	}
 	hitP(q, id, ang, dm, kb, extraVy) {
 		const now = Date.now();
+		if (q.shark) return;
 		if (this.shieldBlock(q, ang)) return;
 		if (id) q.last = id;
+		const lms = this.mode === "lms" && this.phase === "arena20" && q.alive && !this.round.over;
+		if (lms) q.hp = Math.max(0, (q.hp ?? 100) - dm * .5 * (q.ko > now ? .5 : 1));
 		let k = false;
 		if (q.ko <= now) {
 			q.dz += dm * KO_RESIST * (this.LM.koMul || 1);
@@ -101918,6 +102228,11 @@ var GameEngine = class GameEngine {
 			t: "ko",
 			ms: KO_MS
 		});
+		if (lms && (q.hp ?? 100) <= 0) {
+			const atk = id && this.P[id] && this.P[id] !== q ? this.P[id] : null;
+			this.bcast({ t: "say", text: atk ? atk.name + " knocked out " + q.name + "!" : q.name + " is out!", ms: 2200 });
+			this.elim(q);
+		}
 	}
 	hostMsg(p, m) {
 		const now = Date.now();
@@ -101932,7 +102247,7 @@ var GameEngine = class GameEngine {
 				p.ready = true;
 			}
 		} else if (m.t === "a") {
-			if (!p.alive || p.ko > now || p.hold && m.k !== "h" && m.k !== "k" || p.frz || p.sharkHold) return;
+			if (!p.alive || p.shark || p.ko > now || p.hold && m.k !== "h" && m.k !== "k" || p.frz || p.sharkHold) return;
 			const ak = m.k;
 			if (ak === "c" && p.wp !== "cane") return;
 			if (ak === "m" && p.wp !== "hammer") return;
@@ -101994,7 +102309,9 @@ var GameEngine = class GameEngine {
 							lift: 0
 						});
 					}
-				} else if (p.alive && p.ko <= now && !p.heldBy && !p.hold && !p.frz && !p.sharkHold) this.grab(p);
+				} else if (p.alive && p.ko <= now && !p.heldBy && !p.hold && !p.frz && !p.sharkHold) {
+					if (!this.skiMount(p, now)) this.grab(p);
+				}
 			} else this.rel(p);
 		} else if (m.t === "look") {
 			if (this.phase !== "lobby") return;
@@ -102013,7 +102330,11 @@ var GameEngine = class GameEngine {
 			});
 		} else if (m.t === "w") this.fireWeapon(p, m.ay, m.ap);
 		else if (m.t === "bite") this.sharkBiteHost(p, now);
-		else if (m.t === "pk") p.pkReq = Date.now() + 450;
+		else if (m.t === "skiOff") this.skiDismount(p);
+		else if (m.t === "pk") {
+			p.pkReq = Date.now() + 450;
+			if (this.phase === "arena19" && !p.ski && p.alive && p.ko <= now && !p.heldBy && !p.hold && !p.frz && !p.sharkHold) this.skiMount(p, now, 3.4);
+		}
 		else if (m.t === "jmp") {
 			if (p.frz) {
 				p.fj = (p.fj || 0) + 1;
@@ -102799,7 +103120,7 @@ var GameEngine = class GameEngine {
 						ai.pk = null;
 						let bd = 1e9;
 						if (!botGrace) for (const q of all) {
-							if (q === p || !q.alive || !isReady(q) || !arena || isTeamM && q.team === p.team) continue;
+							if (q === p || !q.alive || q.shark || !isReady(q) || !arena || isTeamM && q.team === p.team) continue;
 							const d = Math.hypot(q.tx - b.x, q.tz - b.z) - (q.ko > now ? 3 : 0);
 							if (d < bd) {
 								bd = d;
@@ -103170,7 +103491,7 @@ var GameEngine = class GameEngine {
 		this.rel(p);
 		const h = this.P[p.heldBy];
 		if (h) this.rel(h);
-		if (this.phase === "arena0" || this.phase === "arena1") this.bcast({
+		if (this.phase === "arena0" || this.phase === "arena1" || this.phase === "arena19") this.bcast({
 			t: "fx",
 			k: "splash",
 			x: p.tx,
@@ -103260,7 +103581,7 @@ var GameEngine = class GameEngine {
 	}
 	mapOnly(g) {
 		if (!this.isHost && !this.LM.on) return;
-		const sel = MAPK.filter((m) => m !== "arena13" && m !== "arena14");
+		const sel = MAPK.filter((m) => m !== "arena13" && m !== "arena14" && m !== "arena20");
 		const s = this.LM.offMaps;
 		const onlyThis = sel.every((m) => m === g ? !s.has(m) : s.has(m));
 		s.clear();
@@ -103386,7 +103707,7 @@ var GameEngine = class GameEngine {
 		}
 		const s = this.LM.offMaps;
 		if (s.has(g)) s.delete(g);
-		else if (MAPK.filter((m) => m !== "arena13" && m !== "arena14" && m !== g && !s.has(m)).length) s.add(g);
+		else if (MAPK.filter((m) => m !== "arena13" && m !== "arena14" && m !== "arena20" && m !== g && !s.has(m)).length) s.add(g);
 		this.notify();
 	}
 	toggleWepOff(k) {
@@ -103432,10 +103753,108 @@ var GameEngine = class GameEngine {
 		const wy = this.waterLevel();
 		const sy = (wy > -100 ? wy : -.8) - .5;
 		p.ty = sy;
+		{
+			const sol = this.world.solids[this.phase];
+			if (hasGroundAt(sol, p.tx, p.tz, sy + 3)) {
+				const L = Math.hypot(p.tx, p.tz) || 1;
+				const ux = p.tx / L, uz = p.tz / L;
+				for (let r = 1; r < 70; r++) {
+					if (!hasGroundAt(sol, p.tx + ux * r, p.tz + uz * r, sy + 3)) {
+						p.tx += ux * (r + 2.5);
+						p.tz += uz * (r + 2.5);
+						break;
+					}
+				}
+			}
+		}
 		this.bcast({ t: "fx", k: "splash", x: p.tx, y: wy, z: p.tz });
 		this.bcast({ t: "shark", id: p.id, on: true });
 		this.bcast({ t: "respawn", id: p.id, x: p.tx, y: sy, z: p.tz });
 		this.bcast({ t: "say", text: `${p.name} became a SHARK!`, ms: 1800 });
+	}
+	skiEnts() {
+		return this.phase === "arena19" ? this.hazards.entities.filter((e) => e.kind === "ski") : [];
+	}
+	skiMount(p, now, rng) {
+		if (this.phase !== "arena19") return false;
+		if (p.ski) return true;
+		let best = null, bd = rng || 4.6;
+		for (const s of this.skiEnts()) {
+			if (s.phase) continue;
+			const d = Math.hypot(s.x - p.tx, s.z - p.tz);
+			if (d < bd && Math.abs(s.y - p.ty) < 3) {
+				bd = d;
+				best = s;
+			}
+		}
+		if (!best) return false;
+		best.phase = p.id;
+		p.ski = best.id;
+		p.tx = best.x;
+		p.tz = best.z;
+		p.ty = this.waterLevel() + .35;
+		p.try = best.ang;
+		p.skiSx = p.tx;
+		p.skiSz = p.tz;
+		p.skiT = now;
+		p.skiSpd = 0;
+		this.bcast({ t: "ski", id: p.id, ski: best.id, x: best.x, z: best.z, a: best.ang });
+		return true;
+	}
+	skiDismount(p) {
+		if (!p.ski) return;
+		const s = this.skiEnts().find((e) => e.id === p.ski);
+		if (s) {
+			s.phase = 0;
+			s.x = p.tx;
+			s.z = p.tz;
+		}
+		p.ski = 0;
+		this.bcast({ t: "ski", id: p.id, ski: 0 });
+	}
+	skiTick(now, ps) {
+		if (this.phase !== "arena19") return;
+		const riders = [];
+		for (const p of ps) {
+			if (!p.ski) continue;
+			const s = this.skiEnts().find((e) => e.id === p.ski);
+			if (!s || !p.alive || p.ko > now || p.frz || p.heldBy || p.sharkHold) {
+				this.skiDismount(p);
+				continue;
+			}
+			const dts = Math.max(.02, (now - (p.skiT || now)) / 1e3);
+			const sp = Math.hypot(p.tx - (p.skiSx ?? p.tx), p.tz - (p.skiSz ?? p.tz)) / dts;
+			p.skiSpd = (p.skiSpd || 0) * .6 + sp * .4;
+			p.skiSx = p.tx;
+			p.skiSz = p.tz;
+			p.skiT = now;
+			riders.push(p);
+		}
+		for (const p of riders) {
+			if ((p.skiSpd || 0) < 6.5) continue;
+			for (const q of ps) {
+				if (q === p || !q.alive || q.shark || q.zombie || q.ko > now) continue;
+				const dx = q.tx - p.tx, dz = q.tz - p.tz;
+				const d = Math.hypot(dx, dz);
+				if (d > 2 || Math.abs(q.ty - p.ty) > 2.4) continue;
+				if (d > .6 && (dx * Math.sin(p.try || 0) + dz * Math.cos(p.try || 0)) / d < -.1) continue;
+				if (p.skiHit && p.skiHit[q.id] > now) continue;
+				p.skiHit = p.skiHit || {};
+				p.skiHit[q.id] = now + 1200;
+				const ang = Math.atan2(dx, dz);
+				const qs = q.ski ? q.skiSpd || 0 : 0;
+				if (q.ski && qs >= p.skiSpd * .85) {
+					this.to(p, { t: "blow", vx: -Math.sin(ang) * 9, vz: -Math.cos(ang) * 9, vy: 2, st: 0 });
+					this.to(q, { t: "blow", vx: Math.sin(ang) * 9, vz: Math.cos(ang) * 9, vy: 2, st: 0 });
+					q.skiHit = q.skiHit || {};
+					q.skiHit[p.id] = now + 1200;
+					this.bcast({ t: "fx", k: "smash", x: q.tx, y: q.ty + .5, z: q.tz });
+					continue;
+				}
+				this.hitP(q, p.id, ang, 100, 34 + p.skiSpd, 7);
+				this.bcast({ t: "fx", k: "smash", x: q.tx, y: q.ty + .8, z: q.tz });
+			}
+		}
 	}
 	sharkBiteHost(p, now) {
 		if (!p.shark || !p.alive || (p.biteCd || 0) > now) return;
@@ -103443,7 +103862,7 @@ var GameEngine = class GameEngine {
 		p.biteCd = now + Math.max(380, 800 - lvl * 35);
 		const reach = 3.1 + lvl * .16;
 		const fx = Math.sin(p.try || 0), fz = Math.cos(p.try || 0);
-		this.bcast({ t: "sbite", id: p.id });
+		this.bcast({ t: "sbitea", id: p.id });
 		for (const q of Object.values(this.P)) {
 			if (q === p || !q.alive || q.shark || q.zombie) continue;
 			const dx = q.tx - p.tx, dz = q.tz - p.tz;
@@ -103535,7 +103954,7 @@ var GameEngine = class GameEngine {
 		this.rel(p);
 		const h = this.P[p.heldBy];
 		if (h) this.rel(h);
-		if (this.phase === "arena0" || this.phase === "arena1") this.bcast({
+		if (this.phase === "arena0" || this.phase === "arena1" || this.phase === "arena19") this.bcast({
 			t: "fx",
 			k: "splash",
 			x: p.tx,
@@ -103612,7 +104031,7 @@ var GameEngine = class GameEngine {
 	finishPoint(now, prevTscore, winnerTeam, winnerId, winnerName, winnerColor, reason, prevScores) {
 		const ps = Object.values(this.P);
 		const isTeamM = this.isTM();
-		const winTo = this.LM.winTo > 0 ? this.LM.winTo : this.mode === "ctf" ? 1 : this.mode === "koth" ? 2 : this.mode === "stock" || this.mode === "score" ? 3 : 5;
+		const winTo = this.LM.winTo > 0 ? this.LM.winTo : this.mode === "ctf" ? 1 : this.mode === "koth" ? 2 : this.mode === "stock" || this.mode === "score" || this.mode === "lms" ? 3 : 5;
 		const fin = isTeamM ? this.tscore[0] >= winTo || this.tscore[1] >= winTo : ps.some((q) => q.score >= winTo);
 		const summary = {
 			roundNum: this.rn || this.round.n,
@@ -103918,7 +104337,7 @@ var GameEngine = class GameEngine {
 				continue;
 			}
 			for (const p of ps) {
-				if (!p.alive || !isReady(p) || p.ko > now || p.heldBy || p.sharkHold) continue;
+				if (!p.alive || p.shark || !isReady(p) || p.ko > now || p.heldBy || p.sharkHold) continue;
 				if ((p.bot || (p.pkReq || 0) > now) && Math.hypot(p.tx - u.x, p.tz - u.z) < 1.45 && Math.abs(p.ty - u.y) < 1.6) {
 					p.pkReq = 0;
 					p.wp = u.k;
@@ -104033,6 +104452,7 @@ var GameEngine = class GameEngine {
 			else if (this.mode === "koth") this.kothTick(.05, now, ps);
 			this.checkRound(now);
 		}
+		this.skiTick(now, ps);
 		this.pickupTick(now, ps);
 		const hzSnap = this.phase !== "lobby" ? this.hazards.getSnapshot() : void 0;
 		this.bcast({
@@ -104055,7 +104475,8 @@ var GameEngine = class GameEngine {
 				q.wp ? WK[q.wp] : 0,
 				q.am | 0,
 				q.respawnSec || 0,
-				Math.round(q.air)
+				Math.round(q.air),
+				Math.round(q.hp ?? 100)
 			]),
 			c: this.world.crates[this.phase].map((c) => [
 				c.x,
@@ -104106,6 +104527,17 @@ var GameEngine = class GameEngine {
 		});
 	}
 	lobbyClamp() {
+		if (this.phase === "arena20") {
+			this.me.x = Math.max(-34, Math.min(34, this.me.x));
+			this.me.z = Math.max(-34, Math.min(34, this.me.z));
+		}
+		if (this.phase === "arena19") {
+			const rr = Math.hypot(this.me.x, this.me.z);
+			if (rr > 44) {
+				this.me.x *= 44 / rr;
+				this.me.z *= 44 / rr;
+			}
+		}
 		if (this.phase === "lobby") {
 			this.me.x = Math.max(-19.3, Math.min(19.3, this.me.x));
 			this.me.z = Math.max(-19.3, Math.min(19.3, this.me.z));
@@ -104117,6 +104549,13 @@ var GameEngine = class GameEngine {
 				this.me.sup = null;
 			}
 		}
+	}
+	nearFreeSki() {
+		if (this.phase !== "arena19" || this.me.ski) return false;
+		for (const [, it] of this.hazards.meshPool) {
+			if (it.kind === "ski" && !it.tphase && Math.hypot(it.tx - this.me.x, it.tz - this.me.z) < 4.2) return true;
+		}
+		return false;
 	}
 	sharkBite() {
 		if (this.me.wcd > 0 || !this.joined || this.me.spec) return;
@@ -104468,8 +104907,19 @@ var GameEngine = class GameEngine {
 	tickMe(dt, t) {
 		GRAV_MUL = this.LM.gravity || 1;
 		SHARK_LVL = this.hazards.level || 1;
+		this.hazards.lr = null;
 		const mp = this.P[this.myId];
 		if (!mp) return;
+		if (this.phase === "arena19") {
+			if (!this.cur.skiHint && this.joined) {
+				this.cur.skiHint = true;
+				this.psay("JET SKIS: stand next to one and press GRAB or PICK UP! Sharks hunt anyone in the water.", 5e3);
+			}
+			if (this.joined && !this.me.ski && t - (this.cur.skiNearT || 0) > 5 && this.nearFreeSki()) {
+				this.cur.skiNearT = t;
+				this.psay("Press GRAB or PICK UP to ride the jet ski!", 1800);
+			}
+		} else this.cur.skiHint = false;
 		const solids = this.world.solids[this.phase];
 		const crates = this.world.crates[this.phase];
 		this.me.stun -= dt;
@@ -104536,8 +104986,8 @@ var GameEngine = class GameEngine {
 			gz: q.g.position.z
 		})), crates);
 		if (!this.me.sharkHold) {
-			if (this.me.gw && !this.me.holding && !this.me.cling && this.me.ko <= 0 && !this.me.spec && !this.me.heldBy && !this.me.frz && this.me.regrip <= 0) {
-				if (checkNearGrabbable()) {
+			if (this.me.gw && !this.me.ski && !this.me.holding && !this.me.cling && this.me.ko <= 0 && !this.me.spec && !this.me.heldBy && !this.me.frz && this.me.regrip <= 0) {
+				if (checkNearGrabbable() || this.nearFreeSki()) {
 					if (this.me.gt <= 0) {
 						this.me.gt = .3;
 						this.up({
@@ -104681,7 +105131,60 @@ var GameEngine = class GameEngine {
 					this.me.regrip = .4;
 				}
 			}
+		} else if (this.me.ski && this.phase === "arena19" && mp.ski) {
+			const R = this.me;
+			const WYs = this.waterLevel();
+			if (R.ko > 0 || R.stun > 0 || R.frz || R.heldBy) {
+				R.ski = 0;
+				this.up({ t: "skiOff" });
+			} else {
+				const jk = !!this.keys[" "] && !this.pauseOpen;
+				if (jk && !R.skiJk) {
+					R.ski = 0;
+					R.vy = 8;
+					R.vx = Math.sin(R.skiYaw) * R.skiSp * .6;
+					R.vz = Math.cos(R.skiYaw) * R.skiSp * .6;
+					R.sup = null;
+					this.up({ t: "skiOff" });
+					sound.jumpSfx(true);
+				}
+				R.skiJk = jk;
+				if (R.ski) {
+					const maxSp = 15.5 * (this.LM.speed || 1);
+					if (len > .1) {
+						const want = Math.atan2(wx, wz);
+						let da = want - R.skiYaw;
+						da = Math.atan2(Math.sin(da), Math.cos(da));
+						R.skiYaw += Math.max(-3.6 * dt, Math.min(3.6 * dt, da * 6 * dt));
+						const align = Math.max(0, Math.cos(da));
+						R.skiSp += (maxSp * Math.min(1, len) * (.4 + .6 * align) - R.skiSp) * Math.min(1, dt * 1.8);
+					} else R.skiSp *= Math.exp(-dt * .9);
+					const bx = R.x, bz = R.z;
+					R.x += (Math.sin(R.skiYaw) * R.skiSp + R.vx) * dt;
+					R.z += (Math.cos(R.skiYaw) * R.skiSp + R.vz) * dt;
+					const dk = Math.exp(-dt * 3.5);
+					R.vx *= dk;
+					R.vz *= dk;
+					R.y = WYs + .35 + Math.sin(t * 7) * .03 * Math.min(1, R.skiSp / 8);
+					R.vy = 0;
+					R.sup = null;
+					R.ry = R.skiYaw;
+					const px = R.x, pz = R.z;
+					pushBody(R, .75, 1.1, solids, null);
+					if (Math.hypot(R.x - px, R.z - pz) > .02) R.skiSp *= Math.exp(-dt * 3);
+					const rr = Math.hypot(R.x, R.z);
+					if (rr > 40) {
+						R.x *= 40 / rr;
+						R.z *= 40 / rr;
+						R.skiSp *= .5;
+					}
+					this.hazards.lr = { id: this.myId, x: R.x, y: WYs + .08, z: R.z, a: R.skiYaw };
+				}
+			}
+			this.me.coy = 0;
+			on = false;
 		} else {
+			if (this.me.ski) this.me.ski = 0;
 			const wasOn = !!this.me.sup;
 			const isKo = this.me.ko > 0;
 			const mRad = isKo ? .68 : .44;
@@ -104694,8 +105197,13 @@ var GameEngine = class GameEngine {
 			if (free) {
 				const k = Math.min(1, dt * 10);
 				const sp = (mp.shark ? 7 + Math.min(SHARK_LVL, 14) * .75 : inWater ? 4.8 : this.me.holding ? lifting ? 3.8 : 4.8 : 7) * (this.LM.speed || 1);
-				this.me.vx += (wx * sp - this.me.vx) * k;
-				this.me.vz += (wz * sp - this.me.vz) * k;
+				this.me.vx += (wx * sp * (mp.shark && this.me.sup ? .3 : 1) - this.me.vx) * k;
+				this.me.vz += (wz * sp * (mp.shark && this.me.sup ? .3 : 1) - this.me.vz) * k;
+				if (mp.shark && this.me.sup) {
+					const rr0 = Math.hypot(this.me.x, this.me.z) || 1;
+					this.me.vx += this.me.x / rr0 * 9 * dt;
+					this.me.vz += this.me.z / rr0 * 9 * dt;
+				}
 				if (mp.wp === "shark" || mp.wp === "vortex" || mp.wp === "hook" || mp.wp === "bomb" || mp.wp === "ice" || mp.wp === "sniper" || mp.wp === "paint" || mp.wp === "hole") {
 					let d = this.cam.yaw + Math.PI - this.me.ry;
 					d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -104733,7 +105241,7 @@ var GameEngine = class GameEngine {
 					for (const idStr of Object.keys(this.P)) {
 						const id = +idStr;
 						const p = this.P[id];
-						if (id === this.myId || !p.alive || !p.ready || p.heldBy === this.myId || this.me.heldBy === id) continue;
+						if (id === this.myId || !p.alive || !p.ready || p.shark || mp.shark || p.heldBy === this.myId || this.me.heldBy === id) continue;
 						const dx = this.me.x - p.g.position.x;
 						const dz = this.me.z - p.g.position.z;
 						const d = Math.hypot(dx, dz);
@@ -104786,7 +105294,9 @@ var GameEngine = class GameEngine {
 			pushBody(this.me, mRad, mHh, solids, null);
 			if (wy > -100 && !this.me.sup && this.me.y < wy + .15) {
 				const floatY = wy - (this.me.stun > 0 ? 1.15 : .52);
-				if (this.me.ko > 0) {
+				if (mp.shark) {
+					if (this.me.vy <= 2.5) this.me.vy = Math.max(-6, Math.min(6, (wy - .45 - this.me.y) * 10));
+				} else if (this.me.ko > 0) {
 					this.me.vy = Math.max(-3, this.me.vy * Math.exp(-dt * 1.2));
 				} else if (this.me.y < floatY) {
 					this.me.vy += Math.min(50, (floatY - this.me.y) * 32) * dt;
@@ -104807,7 +105317,7 @@ var GameEngine = class GameEngine {
 						}
 					} else this.me.air = Math.min(100, this.me.air + 20 * dt);
 				} else this.me.air = Math.min(100, this.me.air + 45 * dt);
-				if (this.S.fog instanceof FogExp2) this.S.fog.density = this.me.y < wy - .8 ? .022 : .0044;
+				if (this.S.fog instanceof FogExp2) this.S.fog.density = !mp.shark && this.me.y < wy - .8 ? .022 : .0044;
 			}
 			on = !!this.me.sup;
 			this.lobbyClamp();
@@ -104821,7 +105331,7 @@ var GameEngine = class GameEngine {
 			w: 17,
 			m: 18
 		};
-		const a = this.me.sharkHold ? 5 : this.me.spec ? 0 : hb ? this.me.atkT > 0 && this.me.ko <= 0 ? atkMap[this.me.atk] || 2 : this.me.hlift ? 11 : this.me.ko > 0 ? 6 : 13 : this.me.ko > 0 ? 6 : this.me.cling ? 12 : this.me.holding ? this.me.atkT > 0 && (this.me.atk === "h" || this.me.atk === "k") ? atkMap[this.me.atk] : lifting ? 10 : 14 : this.me.gw ? 15 : this.me.atkT > 0 ? atkMap[this.me.atk] || 2 : mp.wp && mp.wp !== "cane" && mp.wp !== "shield" && this.keys.f ? 17 : this.me.stun > 0 || this.me.frz ? 5 : this.me.emT > 0 ? this.me.em : moving && on ? 1 : 0;
+		const a = this.me.sharkHold ? 5 : this.me.ski ? 14 : this.me.spec ? 0 : hb ? this.me.atkT > 0 && this.me.ko <= 0 ? atkMap[this.me.atk] || 2 : this.me.hlift ? 11 : this.me.ko > 0 ? 6 : 13 : this.me.ko > 0 ? 6 : this.me.cling ? 12 : this.me.holding ? this.me.atkT > 0 && (this.me.atk === "h" || this.me.atk === "k") ? atkMap[this.me.atk] : lifting ? 10 : 14 : this.me.gw ? 15 : this.me.atkT > 0 ? atkMap[this.me.atk] || 2 : mp.wp && mp.wp !== "cane" && mp.wp !== "shield" && this.keys.f ? 17 : this.me.stun > 0 || this.me.frz ? 5 : this.me.emT > 0 ? this.me.em : moving && on ? 1 : 0;
 		mp.g.visible = !this.me.spec && !((this.cur.scopeA || 0) > .7);
 		setGhostLook(mp.g, (mp.invUntil || 0) > Date.now() && !this.me.spec);
 		mp.g.position.set(this.me.x, this.me.y, this.me.z);
@@ -105278,6 +105788,7 @@ var GameEngine = class GameEngine {
 							st: stun
 						});
 					},
+					onSay: (text, ms) => this.bcast({ t: "say", text, ms }),
 					onSharkBite: (pid, _sid, x, y, z, ang) => this.handleSharkBiteHost(pid, x, y, z, ang),
 					onSharkDrop: (pid, vx, vy, vz) => this.handleSharkDropHost(pid, vx, vy, vz),
 					onFx: (k, x, y, z) => this.bcast({
@@ -105684,7 +106195,7 @@ function App() {
 		rh("div", { className: "font-display font-black", style: { fontSize: (2.9 * scale) + "rem", letterSpacing: "-0.01em", marginTop: (0.25 * scale) + "rem", backgroundImage: "linear-gradient(180deg,#fef3c7 0%,#fcd34d 45%,#f59e0b 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", WebkitTextFillColor: "transparent", filter: "drop-shadow(0 3px 0 rgba(120,53,15,0.55))" } }, "CREATURES"),
 		rh("div", { style: { marginTop: (0.55 * scale) + "rem", width: (9 * scale) + "rem", height: "3px", borderRadius: "3px", backgroundImage: "linear-gradient(90deg,transparent,#fcd34d,transparent)" } }));
 	const renderRules = (snap, onClose) => {
-		const mapsList = MAPK.filter((m) => m !== "arena13" && m !== "arena14");
+		const mapsList = MAPK.filter((m) => m !== "arena13" && m !== "arena14" && m !== "arena20");
 		const mapsOn = mapsList.filter((m) => !snap.offMaps.includes(m)).length;
 		const wepsOn = WEPL.filter((k) => !snap.offWeps.includes(k)).length;
 		const matchChanged = snap.lmWinTo > 0 || !!snap.lmStartWp || snap.lmPk !== 1 || snap.lmGrav !== 1 || snap.lmSpd !== 1 || snap.lmKnock !== 1 || snap.lmLives !== 3 || snap.lmKoT !== 5 || snap.lmJump !== 1 || snap.lmKo !== 1 || snap.lmResp !== 1 || snap.lmGrab !== 1 || snap.lmShark !== 15;
@@ -105911,7 +106422,7 @@ function App() {
 		children: btn
 	});
 	const arenaName = snap && snap.phase !== "lobby" ? MAPN[snap.phase] || "" : "";
-	const hazardName = snap && snap.phase === "arena1" ? MAP_HAZARD_NAME[snap.phase] || "" : "";
+	const hazardName = snap && (snap.phase === "arena1" || snap.phase === "arena19") ? MAP_HAZARD_NAME[snap.phase] || "" : "";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "relative w-screen h-screen overflow-hidden select-none text-white",
 		children: [
@@ -106632,7 +107143,7 @@ function App() {
 								onClick: () => eng?.lmMap("random"),
 								className: `px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${snap.lmMap === "random" ? "bg-amber-300 text-slate-950" : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10"}`,
 								children: "🎲 Random Map"
-							}), MAPK.filter((mk) => mk !== "arena13" && mk !== "arena14").map((mk) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							}), MAPK.filter((mk) => mk !== "arena13" && mk !== "arena14" && mk !== "arena20").map((mk) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: () => eng?.lmMap(mk),
 								className: `px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${snap.lmMap === mk ? "bg-cyan-400 text-slate-950" : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10"}`,
 								children: MAPN[mk]
@@ -106844,7 +107355,7 @@ function App() {
 						}),
 						(() => {
 							const air = snap.players.find((p) => p.id === snap.myId)?.air ?? 100;
-							if (!(snap.phase === "arena0" || snap.phase === "arena1") || air >= 99) return null;
+							if (!(snap.phase === "arena0" || snap.phase === "arena1" || snap.phase === "arena19") || air >= 99) return null;
 							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "mt-1 flex items-center gap-2",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -106977,7 +107488,11 @@ function App() {
 									style: { width: `${pn.dz}%` }
 								})
 							}),
-							(snap.phase === "arena0" || snap.phase === "arena1") && pn.air < 99 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							snap.mode === "lms" && rh("div", { className: "mt-1" },
+								rh("div", { className: "w-24 h-3 rounded bg-slate-800 overflow-hidden border border-white/20" },
+									rh("div", { className: "h-full transition-all", style: { width: Math.max(0, pn.hp) + "%", background: pn.hp > 50 ? "#22c55e" : pn.hp > 25 ? "#f59e0b" : "#ef4444" } })),
+								rh("div", { className: "text-[11px] font-bold text-white" }, "❤ " + pn.hp)),
+							(snap.phase === "arena0" || snap.phase === "arena1" || snap.phase === "arena19") && pn.air < 99 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "w-24 h-2 rounded bg-slate-800 overflow-hidden border border-cyan-400/30 mt-0.5",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: `h-full transition-all ${pn.air < 35 ? "bg-rose-400" : "bg-cyan-400"}`,
@@ -107081,7 +107596,7 @@ function App() {
 									className: "text-sky-400",
 									children: ["BLUE ", snap.tscore[1]]
 								})
-							] }) : "First to " + (snap.lmWinTo > 0 ? snap.lmWinTo : snap.mode === "ctf" ? 1 : snap.mode === "koth" ? 2 : snap.mode === "stock" || snap.mode === "score" ? 3 : 5)
+							] }) : "First to " + (snap.lmWinTo > 0 ? snap.lmWinTo : snap.mode === "ctf" ? 1 : snap.mode === "koth" ? 2 : snap.mode === "stock" || snap.mode === "score" || snap.mode === "lms" ? 3 : 5)
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "space-y-0.5",
 							children: snap.players.slice().sort((a, b) => b.score - a.score).map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -107089,6 +107604,7 @@ function App() {
 								children: [
 									(snap.mode === "team" || snap.mode === "ctf" || snap.mode === "koth" && snap.zt) ? p.team ? "🔵 " : "🔴 " : "",
 									p.name,
+									snap.mode === "lms" && p.alive ? ` ❤${p.hp}` : "",
 									!p.alive && p.respawnSec > 0 ? ` (${p.respawnSec}s)` : "",
 									(snap.mode === "team" || snap.mode === "ctf" || snap.mode === "koth" && snap.zt) ? "" : `: ${p.score}`
 								]
@@ -107096,6 +107612,15 @@ function App() {
 						})]
 					})]
 				}),
+				snap.mode === "lms" && snap.phase === "arena20" && !snap.roundSummary && (() => {
+					const mePl = snap.players.find((x) => x.id === snap.myId);
+					if (!mePl || !mePl.alive) return null;
+					const hv = Math.max(0, mePl.hp);
+					return rh("div", { className: "pointer-events-none", style: { position: "fixed", bottom: "calc(18px + env(safe-area-inset-bottom, 0px))", left: "50%", transform: "translateX(-50%)", zIndex: 20, width: "min(78vw, 360px)" } },
+						rh("div", { className: "flex items-center justify-between text-xs font-black tracking-widest text-white mb-1", style: { textShadow: "0 1px 3px #000" } }, rh("span", null, "HEALTH"), rh("span", null, "❤ " + hv)),
+						rh("div", { className: "h-4 rounded-full bg-slate-900/80 border-2 border-white/40 overflow-hidden" },
+							rh("div", { className: "h-full transition-all", style: { width: hv + "%", background: hv > 50 ? "linear-gradient(90deg,#16a34a,#4ade80)" : hv > 25 ? "linear-gradient(90deg,#d97706,#fbbf24)" : "linear-gradient(90deg,#b91c1c,#f87171)" } })));
+				})(),
 				snap.banner && !snap.roundSummary && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "fixed top-28 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-6 py-2.5 rounded-2xl bg-slate-950/85 border border-amber-300/50 shadow-2xl",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -107248,6 +107773,8 @@ function App() {
 						...(snap.meShark ? [
 							["F", "BITE"],
 							["J", "LEAP"]
+						] : snap.meSki ? [
+							["J", "HOP OFF"]
 						] : [
 							["G", "GRAB"],
 							["P", "PICK UP"],
@@ -107283,7 +107810,7 @@ function App() {
 								color: "#ffffff",
 								fontSize: "1.25rem",
 								letterSpacing: "0.08em"
-							} : snap.meShark && code === "J" ? {
+							} : (snap.meShark || snap.meSki) && code === "J" ? {
 								gridColumn: "span 3",
 								padding: "1.2rem 0",
 								background: "rgba(56, 189, 248, 0.92)",
@@ -107308,7 +107835,7 @@ function App() {
 								fontSize: "0.875rem",
 								letterSpacing: "0.04em"
 							} : { padding: "0.95rem 0" },
-							className: `touch-btn rounded-xl border font-bold ${code === "G" || code === "P" || snap.meShark ? "" : "bg-slate-900/80 border-white/25 text-white text-xs"}`,
+							className: `touch-btn rounded-xl border font-bold ${code === "G" || code === "P" || snap.meShark || snap.meSki ? "" : "bg-slate-900/80 border-white/25 text-white text-xs"}`,
 							children: lbl
 						}, code);
 					})
