@@ -53251,6 +53251,14 @@ function animateCharacter(g, a, t, pr = .5) {
 		g.A[1].rotation.set(-.06, 0, -.55);
 		g.head.rotation.set(.05, Math.sin(t * 1.8) * .1, 0);
 		y = 0;
+	} else if (a === 27) {
+		const pump = Math.sin(t * 13) * .14;
+		g.A[0].rotation.set(-1.05 + pump, 0, .35);
+		g.A[1].rotation.set(-1.05 - pump, 0, -.35);
+		g.body.rotation.x = .42;
+		g.head.rotation.x = .28;
+		g.L[0].rotation.x = .35;
+		g.L[1].rotation.x = -.25;
 	} else if (a === 8) {
 		g.body.rotation.x = .5;
 		g.head.rotation.x = .5;
@@ -53267,8 +53275,12 @@ function animateCharacter(g, a, t, pr = .5) {
 		g.L[1].rotation.x = -g.L[0].rotation.x;
 		g.head.rotation.x = -.3;
 	} else if (a === 11) {
-		g.A[0].rotation.z = .06;
-		g.A[1].rotation.z = -.06;
+		const sq = Math.sin(t * 11);
+		g.A[0].rotation.set(sq * .7, 0, .55);
+		g.A[1].rotation.set(-sq * .7, 0, -.55);
+		g.L[0].rotation.x = Math.sin(t * 9) * .55;
+		g.L[1].rotation.x = -g.L[0].rotation.x;
+		g.body.rotation.z = Math.sin(t * 7) * .05;
 	} else if (a === 12) {
 		g.A[0].rotation.set(-2.5, 0, .32);
 		g.A[1].rotation.set(-2.5, 0, -.32);
@@ -101736,6 +101748,12 @@ var GameEngine = class GameEngine {
 		} else if (t === "inv") {
 			const iq = this.P[m.id];
 			if (iq) iq.invUntil = Date.now() + (m.ms || 6e3);
+		} else if (t === "pin") {
+			this.me.pinT = (m.ms || 1400) / 1e3;
+			this.me.pinId = m.vid;
+			this.me.holding = false;
+			this.me.gw = false;
+			this.me.cling = null;
 		} else if (t === "ski") {
 			const sq = this.P[m.id];
 			if (sq) sq.ski = m.ski | 0;
@@ -102333,6 +102351,7 @@ var GameEngine = class GameEngine {
 		} else if (m.t === "w") this.fireWeapon(p, m.ay, m.ap);
 		else if (m.t === "bite") this.sharkBiteHost(p, now);
 		else if (m.t === "skiOff") this.skiDismount(p);
+		else if (m.t === "pin") this.pinHost(p, now);
 		else if (m.t === "pk") {
 			p.pkReq = Date.now() + 450;
 			if (this.phase === "arena19" && !p.ski && p.alive && p.ko <= now && !p.heldBy && !p.hold && !p.frz && !p.sharkHold) this.skiMount(p, now, 3.4);
@@ -103065,7 +103084,7 @@ var GameEngine = class GameEngine {
 				} else {
 					b.vx += (holder.tx + fx * 1.4 - b.x) * 16 * dt;
 					b.vz += (holder.tz + fz * 1.4 - b.z) * 16 * dt;
-					const dm = Math.exp(-dt * 3.5);
+					const dm = Math.exp(-dt * (ko ? 8 : 5));
 					b.vx *= dm;
 					b.vz *= dm;
 					stepBody(b, dt, .4, 2.1, solids, null);
@@ -103453,7 +103472,7 @@ var GameEngine = class GameEngine {
 				w: 17,
 				m: 18
 			}[p.ak] || 2 : 2;
-			p.a = holder ? !ko && (p.aT || 0) > now ? atkCode : p.hlift ? 11 : ko ? 6 : 13 : ko ? 6 : p.hold ? p.lift ? 10 : 14 : (p.aT || 0) > now ? atkCode : stun ? 5 : moving && b.sup ? 1 : 0;
+			p.a = holder ? !ko && (p.aT || 0) > now ? atkCode : ko ? 6 : p.hlift ? 11 : 13 : ko ? 6 : p.hold ? p.lift ? 10 : 14 : (p.aT || 0) > now ? atkCode : stun ? 5 : moving && b.sup ? 1 : 0;
 		}
 	}
 	dropFlagIfCarried(p, returnHome = false) {
@@ -103857,6 +103876,20 @@ var GameEngine = class GameEngine {
 				this.bcast({ t: "fx", k: "smash", x: q.tx, y: q.ty + .8, z: q.tz });
 			}
 		}
+	}
+	pinHost(p, now) {
+		if (!p.alive || !p.hold || p.hold.k !== "p" || p.lift || p.ko > now || (p.pinCd || 0) > now) return;
+		const q = this.P[p.hold.id];
+		if (!q || !q.alive || q.shark) return;
+		p.pinCd = now + 1600;
+		this.rel(p);
+		this.hitP(q, p.id, p.try, 6, 0, -6);
+		q.ko = Math.max(q.ko, now + 1500);
+		this.to(q, { t: "ko", ms: Math.max(1500, q.ko - now) });
+		const wy = this.waterLevel();
+		if (wy > -100 && q.ty < wy + .6) q.air = Math.max(0, q.air - 30);
+		this.to(p, { t: "pin", vid: q.id, ms: 1400 });
+		this.bcast({ t: "fx", k: "smash", x: q.tx, y: q.ty + .5, z: q.tz });
 	}
 	sharkBiteHost(p, now) {
 		if (!p.shark || !p.alive) return;
@@ -105260,7 +105293,7 @@ var GameEngine = class GameEngine {
 				} else {
 					this.me.vx += (hx + fx * 1.4 - this.me.x) * 16 * dt + (can ? wx * 20 * dt : 0);
 					this.me.vz += (hz + fz * 1.4 - this.me.z) * 16 * dt + (can ? wz * 20 * dt : 0);
-					const dm = Math.exp(-dt * 3.5);
+					const dm = Math.exp(-dt * (isKo ? 8 : 5));
 					this.me.vx *= dm;
 					this.me.vz *= dm;
 					if (!this.pauseOpen && !this.loadingLabel && this.keys[" "] && can && this.me.sup) {
@@ -105328,6 +105361,24 @@ var GameEngine = class GameEngine {
 					this.me.regrip = .4;
 				}
 			}
+		} else if (this.me.pinT > 0) {
+			const R = this.me;
+			R.pinT -= dt;
+			const vp = this.P[R.pinId];
+			if (!vp || !vp.alive || R.ko > 0 || R.stun > 0 || R.pinT <= 0) {
+				R.pinT = 0;
+				R.vy = 5;
+				R.sup = null;
+			} else {
+				const k2 = Math.min(1, dt * 14);
+				R.x += (vp.g.position.x - R.x) * k2;
+				R.z += (vp.g.position.z - R.z) * k2;
+				R.y += (vp.g.position.y + .95 - R.y) * Math.min(1, dt * 16);
+				R.vx = R.vz = R.vy = 0;
+				R.sup = null;
+				R.coy = 0;
+			}
+			on = false;
 		} else if (this.me.ski && this.phase === "arena19" && mp.ski) {
 			const R = this.me;
 			const WYs = this.waterLevel();
@@ -105426,12 +105477,14 @@ var GameEngine = class GameEngine {
 						sound.splash();
 					}
 				} else if (this.me.coy > 0) {
+					if (this.me.holding && !lifting && !this.me.pinJk) this.up({ t: "pin" });
 					this.me.vy = 9 * (this.LM.jump || 1);
 					sound.jumpSfx(false);
 					this.me.sup = null;
 					this.me.coy = 0;
 				}
 			}
+			this.me.pinJk = !!this.keys[" "];
 			const sepPlayersAndCrates = () => {
 				const now = Date.now();
 				if (!this.me.holding) {
@@ -105528,7 +105581,7 @@ var GameEngine = class GameEngine {
 			w: 17,
 			m: 18
 		};
-		const a = this.me.sharkHold ? 5 : this.me.ski ? 14 : this.me.spec ? 0 : hb ? this.me.atkT > 0 && this.me.ko <= 0 ? atkMap[this.me.atk] || 2 : this.me.hlift ? 11 : this.me.ko > 0 ? 6 : 13 : this.me.ko > 0 ? 6 : this.me.cling ? 12 : this.me.holding ? this.me.atkT > 0 && (this.me.atk === "h" || this.me.atk === "k") ? atkMap[this.me.atk] : lifting ? 10 : 14 : this.me.gw ? 15 : this.me.atkT > 0 ? atkMap[this.me.atk] || 2 : mp.wp && mp.wp !== "cane" && mp.wp !== "shield" && this.keys.f ? 17 : this.me.stun > 0 || this.me.frz ? 5 : this.me.emT > 0 ? this.me.em : moving && on ? 1 : 0;
+		const a = this.me.sharkHold ? 5 : this.me.ski ? 14 : this.me.pinT > 0 ? 27 : this.me.spec ? 0 : hb ? this.me.atkT > 0 && this.me.ko <= 0 ? atkMap[this.me.atk] || 2 : this.me.ko > 0 ? 6 : this.me.hlift ? 11 : 13 : this.me.ko > 0 ? 6 : this.me.cling ? 12 : this.me.holding ? this.me.atkT > 0 && (this.me.atk === "h" || this.me.atk === "k") ? atkMap[this.me.atk] : lifting ? 10 : 14 : this.me.gw ? 15 : this.me.atkT > 0 ? atkMap[this.me.atk] || 2 : mp.wp && mp.wp !== "cane" && mp.wp !== "shield" && this.keys.f ? 17 : this.me.stun > 0 || this.me.frz ? 5 : this.me.emT > 0 ? this.me.em : moving && on ? 1 : 0;
 		mp.g.visible = !this.me.spec && !((this.cur.scopeA || 0) > .7);
 		setGhostLook(mp.g, (mp.invUntil || 0) > Date.now() && !this.me.spec);
 		mp.g.position.set(this.me.x, this.me.y, this.me.z);
