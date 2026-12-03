@@ -102029,6 +102029,7 @@ var GameEngine = class GameEngine {
 				p.ski = 0;
 				this.bcast({ t: "ski", id: p.id, ski: 0 });
 			}
+			p.sharkGrab = null;
 			p.kos = 0;
 			p.lives = this.LM.lives || 3;
 			p.wp = this.LM.startWp || null;
@@ -102100,6 +102101,7 @@ var GameEngine = class GameEngine {
 				p.ski = 0;
 				this.bcast({ t: "ski", id: p.id, ski: 0 });
 			}
+			p.sharkGrab = null;
 		});
 		this.weapons.clearAll();
 		this.hazards.reset(Date.now());
@@ -103532,10 +103534,10 @@ var GameEngine = class GameEngine {
 			if (!mp || !mp.g || !M.me) continue;
 			const inv = (mp.invUntil || 0) > now;
 			if (M === V) {
-				mp.g.visible = !M.me.spec && !((M.scopeA || 0) > .7);
+				mp.g.visible = this.phase !== "lobby" && !M.me.spec && !((M.scopeA || 0) > .7);
 				setGhostLook(mp.g, inv && !M.me.spec);
 			} else {
-				mp.g.visible = !M.me.spec && !inv;
+				mp.g.visible = this.phase !== "lobby" && !M.me.spec && !inv;
 				setGhostLook(mp.g, false);
 			}
 		}
@@ -103857,14 +103859,20 @@ var GameEngine = class GameEngine {
 		}
 	}
 	sharkBiteHost(p, now) {
-		if (!p.shark || !p.alive || (p.biteCd || 0) > now) return;
+		if (!p.shark || !p.alive) return;
+		if (p.sharkGrab) {
+			this.sharkRelease(p, now);
+			return;
+		}
+		if ((p.biteCd || 0) > now) return;
 		const lvl = Math.min(this.hazards.level || 1, 14);
 		p.biteCd = now + Math.max(380, 800 - lvl * 35);
 		const reach = 3.1 + lvl * .16;
 		const fx = Math.sin(p.try || 0), fz = Math.cos(p.try || 0);
 		this.bcast({ t: "sbitea", id: p.id });
+		let best = null, bd = 1e9;
 		for (const q of Object.values(this.P)) {
-			if (q === p || !q.alive || q.shark || q.zombie) continue;
+			if (q === p || !q.alive || q.shark || q.zombie || q.sharkHold) continue;
 			const dx = q.tx - p.tx, dz = q.tz - p.tz;
 			const d = Math.hypot(dx, dz);
 			if (d > reach) continue;
@@ -103872,8 +103880,42 @@ var GameEngine = class GameEngine {
 			const dy = q.ty - p.ty;
 			if (dy < -2 || dy > 4.6 + lvl * .1) continue;
 			if (this.shieldBlock(q, 0)) continue;
-			this.bcast({ t: "fx", k: "splash", x: q.tx, y: q.ty, z: q.tz });
-			this.knockedOut(q, now);
+			if (d < bd) {
+				bd = d;
+				best = q;
+			}
+		}
+		if (!best) return;
+		this.bcast({ t: "fx", k: "splash", x: best.tx, y: best.ty, z: best.tz });
+		p.sharkGrab = { vid: best.id, until: now + 2600 };
+		this.sharkGrabHold(p, best);
+	}
+	sharkGrabHold(p, q) {
+		const sc = 1.15 + Math.min(this.hazards.level || 1, 14) * .09;
+		const mx = p.tx + Math.sin(p.try || 0) * (1.1 + sc * .5);
+		const mz = p.tz + Math.cos(p.try || 0) * (1.1 + sc * .5);
+		this.handleSharkBiteHost(q.id, mx, p.ty + .35 * sc, mz, p.try || 0);
+	}
+	sharkRelease(p, now) {
+		const g = p.sharkGrab;
+		p.sharkGrab = null;
+		p.biteCd = now + 500;
+		if (!g) return;
+		const q = this.P[g.vid];
+		if (!q || !q.sharkHold) return;
+		this.handleSharkDropHost(q.id, Math.sin(p.try || 0) * 8, 5.5, Math.cos(p.try || 0) * 8);
+		this.bcast({ t: "fx", k: "splash", x: q.tx, y: q.ty, z: q.tz });
+	}
+	sharkGrabTick(now, ps) {
+		for (const p of ps) {
+			const g = p.sharkGrab;
+			if (!g) continue;
+			const q = this.P[g.vid];
+			if (!p.shark || !p.alive || !q || !q.alive || q.shark || now > g.until) {
+				this.sharkRelease(p, now);
+				continue;
+			}
+			this.sharkGrabHold(p, q);
 		}
 	}
 	elimZ(p, now) {
@@ -104452,6 +104494,7 @@ var GameEngine = class GameEngine {
 			else if (this.mode === "koth") this.kothTick(.05, now, ps);
 			this.checkRound(now);
 		}
+		this.sharkGrabTick(now, ps);
 		this.skiTick(now, ps);
 		this.pickupTick(now, ps);
 		const hzSnap = this.phase !== "lobby" ? this.hazards.getSnapshot() : void 0;
@@ -104759,6 +104802,7 @@ var GameEngine = class GameEngine {
 		}
 	}
 	lmPad() {
+		if (this.LM.on && this.rulesPad()) return;
 		for (const idxStr of Object.keys(this.PD)) {
 			if (!this.LM.on) return;
 			const n = +idxStr;
@@ -104766,7 +104810,7 @@ var GameEngine = class GameEngine {
 			const i = this.LM.slots.findIndex((x) => x && x.pad === n);
 			if (i < 0) {
 				if (edge(st, "a")) this.lmJoin(n);
-				else if (edge(st, "lb")) this.lmMap(1);
+				else if (edge(st, "lb")) this.openRulesUi();
 				else if (edge(st, "start")) {
 					if (this.lmAllReady()) this.lmStart();
 					else this.lmJoin(n);
@@ -104788,12 +104832,157 @@ var GameEngine = class GameEngine {
 			}
 			if (edge(st, "y")) this.lmMode();
 			if (edge(st, "x")) this.lmBots();
-			if (edge(st, "lb")) this.lmMap(1);
+			if (edge(st, "lb")) this.openRulesUi();
 			if (edge(st, "rb")) this.lmNet();
 			if (edge(st, "start")) {
 				if (this.lmAllReady()) this.lmStart();
 				else if (!sl.ready) this.lmReady(i, true);
 			}
+		}
+	}
+	openRulesUi() {
+		const b = document.querySelector("[data-rules-btn]");
+		if (b) {
+			b.click();
+			sound.uiClick(520);
+		}
+	}
+	pnItems(scope) {
+		return [...scope.querySelectorAll("button:not([disabled]), [data-pn]")].filter((el) => {
+			if (el.hasAttribute("data-pn-skip")) return false;
+			const r = el.getBoundingClientRect();
+			return r.width > 2 && r.height > 2;
+		});
+	}
+	pnSet(el) {
+		if (this.pnEl && this.pnEl !== el) {
+			this.pnEl.style.outline = "";
+			this.pnEl.style.outlineOffset = "";
+		}
+		this.pnEl = el;
+		if (!el) return;
+		el.style.outline = "4px solid #fde047";
+		el.style.outlineOffset = "2px";
+		try {
+			el.scrollIntoView({ block: "nearest", inline: "nearest" });
+		} catch {}
+	}
+	pnEnsure(scope) {
+		if (this.pnScope !== scope) {
+			this.pnScope = scope;
+			if (this.pnEl) {
+				this.pnEl.style.outline = "";
+				this.pnEl.style.outlineOffset = "";
+			}
+			this.pnEl = null;
+			const items = this.pnItems(scope);
+			const first = items.find((e) => e.hasAttribute("data-pn-first")) || items[0];
+			if (first) this.pnSet(first);
+		}
+	}
+	pnMove(scope, dir) {
+		const items = this.pnItems(scope);
+		if (!items.length) return;
+		const cur = this.pnEl && items.includes(this.pnEl) ? this.pnEl : null;
+		if (!cur) {
+			this.pnSet(items.find((e) => e.hasAttribute("data-pn-first")) || items[0]);
+			sound.uiClick(460);
+			return;
+		}
+		const cr = cur.getBoundingClientRect();
+		const cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+		let best = null, bs = 1e9;
+		for (const el of items) {
+			if (el === cur) continue;
+			const r = el.getBoundingClientRect();
+			const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+			let prim, sec;
+			if (dir === "down") {
+				prim = dy;
+				sec = Math.abs(dx);
+			} else if (dir === "up") {
+				prim = -dy;
+				sec = Math.abs(dx);
+			} else if (dir === "right") {
+				prim = dx;
+				sec = Math.abs(dy);
+			} else {
+				prim = -dx;
+				sec = Math.abs(dy);
+			}
+			if (prim < 6) continue;
+			const sc = prim + sec * 2.2;
+			if (sc < bs) {
+				bs = sc;
+				best = el;
+			}
+		}
+		if (best) {
+			this.pnSet(best);
+			sound.uiClick(460);
+		}
+	}
+	pnPress(scope) {
+		const items = this.pnItems(scope);
+		const cur = this.pnEl && items.includes(this.pnEl) ? this.pnEl : null;
+		if (!cur) {
+			if (items[0]) this.pnSet(items[0]);
+			return;
+		}
+		sound.uiClick(560);
+		cur.click();
+	}
+	pnTab(scope, d) {
+		const tabs = [...scope.querySelectorAll("[data-pn-tab]")];
+		if (!tabs.length) return;
+		let i = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+		if (i < 0) i = 0;
+		tabs[(i + d + tabs.length) % tabs.length].click();
+		sound.uiClick(500);
+	}
+	rulesPad() {
+		const scope = document.querySelector('[data-pn-scope="rules"]');
+		if (!scope) {
+			if (this.pnScope && this.pnScope.getAttribute("data-pn-scope") === "rules") this.pnScope = null;
+			return false;
+		}
+		this.pnEnsure(scope);
+		for (const idxStr of Object.keys(this.PD)) {
+			const st = this.PD[+idxStr];
+			if (edge(st, "mu")) this.pnMove(scope, "up");
+			if (edge(st, "md")) this.pnMove(scope, "down");
+			if (edge(st, "ml")) this.pnMove(scope, "left");
+			if (edge(st, "mr")) this.pnMove(scope, "right");
+			if (edge(st, "a")) this.pnPress(scope);
+			if (edge(st, "lb")) this.pnTab(scope, -1);
+			if (edge(st, "rb")) this.pnTab(scope, 1);
+			if (edge(st, "b") || edge(st, "start") || edge(st, "back")) {
+				scope.click();
+				sound.uiClick(420);
+				return true;
+			}
+		}
+		return true;
+	}
+	lobbyPad() {
+		if (this.rulesPad()) return;
+		const scope = document.querySelector('[data-pn-scope="lobby"]');
+		if (!scope) return;
+		this.pnEnsure(scope);
+		for (const idxStr of Object.keys(this.PD)) {
+			const st = this.PD[+idxStr];
+			if (edge(st, "mu")) this.pnMove(scope, "up");
+			if (edge(st, "md")) this.pnMove(scope, "down");
+			if (edge(st, "ml")) this.pnMove(scope, "left");
+			if (edge(st, "mr")) this.pnMove(scope, "right");
+			if (edge(st, "a")) this.pnPress(scope);
+			if (this.isHost) {
+				if (edge(st, "y")) this.lmMode();
+				if (edge(st, "x")) this.addBot();
+				if (edge(st, "lb")) this.openRulesUi();
+				if (edge(st, "start") && Object.keys(this.P).length >= 2) this.startMatch(this.LM.mode);
+			}
+			if (edge(st, "rb")) this.openCz();
 		}
 	}
 	pausePad() {
@@ -104887,8 +105076,9 @@ var GameEngine = class GameEngine {
 		}
 		if (edge(st, "ls") && b.jump !== "ls" && b.leftHand !== "ls" && b.rightHand !== "ls" && b.headbutt !== "ls" && b.kick !== "ls" && b.lift !== "ls" && b.fire !== "ls" && b.dance !== "ls" && this.joined) this.toggleMute();
 		if (edge(st, "start")) {
-			if (this.isHost && this.phase === "lobby" && Object.keys(this.P).length >= 2 && !this.pauseOpen) this.startMatch(this.LM.mode);
-			else this.togglePause();
+			if (document.querySelector('[data-pn-scope="rules"]')) {
+			} else if (this.isHost && this.phase === "lobby" && Object.keys(this.P).length >= 2 && !this.pauseOpen) this.startMatch(this.LM.mode);
+			else if (this.phase !== "lobby") this.togglePause();
 		}
 		if (this.localMode) {
 			if (s.back) {
@@ -104910,6 +105100,13 @@ var GameEngine = class GameEngine {
 		this.hazards.lr = null;
 		const mp = this.P[this.myId];
 		if (!mp) return;
+		if (this.phase === "lobby") {
+			const CmL = this.cur.C;
+			CmL.position.set(Math.sin(t * .12) * 24, 10.5, Math.cos(t * .12) * 24);
+			CmL.lookAt(0, 2.2, 0);
+			this.me.vx = this.me.vz = this.me.vy = 0;
+			return;
+		}
 		if (this.phase === "arena19") {
 			if (!this.cur.skiHint && this.joined) {
 				this.cur.skiHint = true;
@@ -105617,6 +105814,19 @@ var GameEngine = class GameEngine {
 		}
 		if (this.cz.open) this.czPad();
 		else if (this.pauseOpen) this.pausePad();
+		if (this.phase === "lobby" && !this.cz.open && !this.pauseOpen) this.lobbyPad();
+		{
+			const inLobby = this.phase === "lobby";
+			if (inLobby && !this._lobbyHid) {
+				this._lobbyHid = true;
+				for (const q of Object.values(this.P)) if (q.g) q.g.visible = false;
+			} else if (inLobby) {
+				for (const q of Object.values(this.P)) if (q.g && q.g.visible) q.g.visible = false;
+			} else if (this._lobbyHid) {
+				this._lobbyHid = false;
+				for (const q of Object.values(this.P)) if (q.g) q.g.visible = true;
+			}
+		}
 		const psList = Object.values(this.P);
 		if (this.isHost) {
 			for (const L of this.locals) {
@@ -105828,7 +106038,7 @@ var GameEngine = class GameEngine {
 		const isL = new Set(this.locals.map((L) => L.id));
 		for (const p of psList) {
 			if (isL.has(p.id)) continue;
-			p.g.visible = p.alive && p.ready && !((p.invUntil || 0) > Date.now());
+			p.g.visible = this.phase !== "lobby" && p.alive && p.ready && !((p.invUntil || 0) > Date.now());
 			if (!p.ready || !p.alive) continue;
 			const k = Math.min(1, dt * 12);
 			p.g.position.x += (p.tx - p.g.position.x) * k;
@@ -106240,11 +106450,11 @@ function App() {
 		else content = rh("div", null,
 			rh("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" }, rh("div", { className: "text-sm text-slate-300" }, wepsOn + " of " + WEPL.length + " weapons on"), rh("div", { className: "flex gap-1.5" }, rh("button", { onClick: () => eng?.wepsAll(true), className: btn }, "All on"), rh("button", { onClick: () => eng?.wepsAll(false), className: btn }, "All off"), solo)),
 			rh("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-2" }, ...WEPL.map((k) => chip(!snap.offWeps.includes(k), (WI[k] || "") + " " + WN[k], () => eng?.toggleWepOff(k), k))), hint);
-		return rh("div", { className: "fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/70", onClick: onClose },
+		return rh("div", { "data-pn-scope": "rules", className: "fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/70", onClick: onClose },
 			rh("div", { className: "w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl bg-slate-900 border border-white/15 shadow-2xl text-left", onClick: (e) => e.stopPropagation() },
 				rh("div", { className: "flex items-center justify-between px-4 py-3 border-b border-white/10" }, rh("div", { className: "font-display font-black text-lg text-amber-300" }, "⚙ Host Rules"), rh("button", { onClick: onClose, className: "w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 font-bold cursor-pointer" }, "✕")),
 				rh("div", { className: "flex flex-col sm:flex-row flex-1 min-h-0" },
-					rh("div", { className: "flex sm:flex-col gap-1 p-2 overflow-x-auto shrink-0 sm:w-44 border-b sm:border-b-0 sm:border-r border-white/10" }, ...tabs.map(([k, ic, l, b]) => rh("button", { key: k, onClick: () => setRulesTab(k), className: "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap cursor-pointer " + (rulesTab === k ? "bg-amber-300 text-slate-950" : "bg-slate-800 text-slate-200 hover:bg-slate-700") }, rh("span", null, ic + " " + l), rh("span", { className: "text-[11px] opacity-70" }, b)))),
+					rh("div", { className: "flex sm:flex-col gap-1 p-2 overflow-x-auto shrink-0 sm:w-44 border-b sm:border-b-0 sm:border-r border-white/10" }, ...tabs.map(([k, ic, l, b]) => rh("button", { key: k, "data-pn-tab": k, "aria-selected": rulesTab === k, onClick: () => setRulesTab(k), className: "flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-bold whitespace-nowrap cursor-pointer " + (rulesTab === k ? "bg-amber-300 text-slate-950" : "bg-slate-800 text-slate-200 hover:bg-slate-700") }, rh("span", null, ic + " " + l), rh("span", { className: "text-[11px] opacity-70" }, b)))),
 					rh("div", { className: "flex-1 min-h-0 overflow-y-auto p-4" }, content)),
 				rh("div", { className: "flex items-center justify-between px-4 py-3 border-t border-white/10" }, rh("button", { onClick: () => eng?.applyPreset("default"), className: btn }, "↺ Reset all"), rh("button", { onClick: onClose, className: "px-6 py-2 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-display font-black cursor-pointer" }, "✓ Done"))));
 	};
@@ -106421,6 +106631,38 @@ function App() {
 		className: `inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold border ${cls} mr-1.5`,
 		children: btn
 	});
+	const lobbyScreen = () => {
+		const host = snap.isHost;
+		const pbtn = (label, onClick, bg, fg, extra) => rh("button", Object.assign({ onClick, "data-pn": "1", className: "cursor-pointer", style: { padding: "13px 20px", borderRadius: 14, border: "2px solid rgba(255,255,255,.28)", background: bg, color: fg, fontWeight: 800, fontSize: 15, display: "inline-flex", alignItems: "center", gap: 4 } }, extra || {}), ...label);
+		const badge = (b) => renderXboxBadge(b, "bg-slate-950 text-amber-300 border-amber-400/60");
+		const cards = Array.from({ length: 8 }, (_, i) => {
+			const pl = snap.players[i];
+			return rh("div", { key: i, style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "10px 12px", borderRadius: 12, background: pl ? "rgba(30,41,59,.92)" : "rgba(15,23,42,.55)", border: "1px solid rgba(255,255,255,.12)", borderLeft: "6px solid " + (pl ? pl.color : "rgba(255,255,255,.1)"), color: pl ? "#f8fafc" : "#64748b", minHeight: 52 } },
+				rh("div", { style: { minWidth: 0 } },
+					rh("div", { style: { fontWeight: 800, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, pl ? (pl.bot ? "🤖 " : "") + pl.name + (pl.id === snap.myId ? " (you)" : "") : "Open slot"),
+					pl && pl.head && CNAME[pl.head] && rh("div", { style: { fontSize: 11, color: "#94a3b8" } }, CNAME[pl.head])),
+				pl && pl.bot && host && rh("button", { onClick: () => eng?.kickBot(pl.id), "data-pn": "1", className: "cursor-pointer", style: { color: "#fda4af", fontWeight: 800, fontSize: 16, background: "transparent", border: "none", padding: "2px 6px" } }, "✕"));
+		});
+		return rh("div", { "data-pn-scope": "lobby", style: { position: "fixed", inset: 0, zIndex: 40, overflowY: "auto", background: "linear-gradient(180deg, rgba(15,23,42,.93), rgba(30,27,75,.95))", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "20px 14px calc(24px + env(safe-area-inset-bottom, 0px))" } },
+			logo(.8),
+			snap.netOn && snap.code && snap.code !== "LOCAL" && rh("div", { onClick: () => { try { navigator.clipboard.writeText(snap.code); } catch {} }, className: "cursor-pointer", style: { textAlign: "center", padding: "8px 22px", borderRadius: 16, background: "rgba(2,6,23,.88)", border: "2px solid rgba(252,211,77,.55)" } },
+				rh("div", { style: { fontSize: 11, letterSpacing: ".18em", color: "#cbd5e1", textTransform: "uppercase" } }, "Party code · tell your friends (tap to copy)"),
+				rh("div", { className: "font-mono-num", style: { fontSize: 42, lineHeight: 1.1, fontWeight: 900, color: "#fcd34d", letterSpacing: ".3em", paddingLeft: ".3em" } }, snap.code)),
+			rh("div", { style: { fontSize: 13, fontWeight: 800, letterSpacing: ".2em", color: "#cbd5e1" } }, "LOBBY · " + snap.players.length + "/8 PLAYERS"),
+			rh("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10, width: "100%", maxWidth: 940 } }, ...cards),
+			host && rh("div", { style: { fontSize: 14, color: "#e2e8f0", fontWeight: 700 } }, "Mode: ", rh("span", { style: { color: "#fcd34d" } }, MODE_LABELS[snap.lmMode] || snap.lmMode)),
+			rh("div", { style: { display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", maxWidth: 940 } },
+				host && pbtn([snap.players.length < 2 ? "Add a player or bot to start" : "▶ START MATCH", badge("☰")], () => eng?.startMatch(snap.lmMode), "#34d399", "#022c22", { "data-pn-first": "1" }),
+				host && pbtn(["Mode: ", MODE_LABELS[snap.lmMode] || snap.lmMode, " ", badge("Y")], () => eng?.lmMode(), "#1e293b", "#f8fafc"),
+				host && pbtn(["⚙ Rules ", badge("LB")], () => setRulesOpen(!rulesOpen), "#fcd34d", "#1c1917", { "data-rules-btn": "1" }),
+				host && pbtn(["+ Bot ", badge("X")], () => eng?.addBot(), "#1e293b", "#f8fafc"),
+				host && pbtn(["Clear Bots"], () => eng?.clearBots(), "#1e293b", "#f8fafc"),
+				pbtn(["🎨 Customize ", badge("RB")], () => eng?.openCz(), "#e879f9", "#2e1065", snap.czList.length > 0 ? void 0 : { disabled: true }),
+				pbtn(["← Leave"], () => eng?.backToMainMenu(), "#be123c", "#fff1f2", host ? void 0 : { "data-pn-first": "1" })),
+			!host && rh("div", { style: { color: "#cbd5e1", fontSize: 14 } }, "Waiting for the host to start the match…"),
+			rh("div", { style: { color: "#94a3b8", fontSize: 12, textAlign: "center", maxWidth: 700, lineHeight: 1.5 } }, "Xbox controller: D-pad / stick = move around the buttons · A = select · " + (host ? "Y = mode · X = add bot · LB = rules · " : "") + "RB = customize · ☰ Menu = start match" + (host ? "" : " (host only)")),
+			rulesOpen && host && renderRules(snap, () => setRulesOpen(false)));
+	};
 	const arenaName = snap && snap.phase !== "lobby" ? MAPN[snap.phase] || "" : "";
 	const hazardName = snap && (snap.phase === "arena1" || snap.phase === "arena19") ? MAP_HAZARD_NAME[snap.phase] || "" : "";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -107137,7 +107379,7 @@ function App() {
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "w-full max-w-6xl rounded-2xl bg-slate-900/95 border border-white/15 p-3 flex flex-col gap-2",
-						children: [rulesMenuOpen && snap.lmNet !== "join" && renderRules(snap, () => setRulesMenuOpen(false)), mapPickerOpen && snap.lmNet !== "join" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						children: [rulesMenuOpen && snap.lmNet !== "join" && renderRules(snap, () => setRulesMenuOpen(false)), false && mapPickerOpen && snap.lmNet !== "join" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "flex flex-wrap items-center gap-1.5 pb-2 border-b border-white/10",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: () => eng?.lmMap("random"),
@@ -107174,7 +107416,7 @@ function App() {
 												" (Y)"
 											]
 										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										false && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 											onClick: () => setMapPickerOpen((v) => !v),
 											onContextMenu: (e) => {
 												e.preventDefault();
@@ -107198,8 +107440,9 @@ function App() {
 										}),
 										rh("button", {
 											onClick: () => setRulesMenuOpen((v) => !v),
+											"data-rules-btn": "1",
 											className: "px-3 py-2 rounded-xl text-xs font-bold cursor-pointer border " + (rulesMenuOpen ? "bg-amber-300 text-slate-950 border-white" : "bg-slate-800 hover:bg-slate-700 text-amber-200 border-amber-300/40")
-										}, "⚙ Rules" + ((snap.offMaps.length + snap.offWeps.length + (snap.lmWinTo > 0 ? 1 : 0) + (snap.lmStartWp ? 1 : 0) + (snap.lmPk !== 1 ? 1 : 0)) > 0 ? " · changed" : ""))
+										}, "⚙ Rules (LB)" + ((snap.offMaps.length + snap.offWeps.length + (snap.lmWinTo > 0 ? 1 : 0) + (snap.lmStartWp ? 1 : 0) + (snap.lmPk !== 1 ? 1 : 0)) > 0 ? " · changed" : ""))
 									] }),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										onClick: () => eng?.lmNet(),
@@ -107241,7 +107484,7 @@ function App() {
 				]
 			}),
 			snap?.screen === "game" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-				snap.netOn && snap.code && snap.code !== "LOCAL" && snap.phase === "lobby" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				false && snap.netOn && snap.code && snap.code !== "LOCAL" && snap.phase === "lobby" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					onClick: () => {
 						try {
 							navigator.clipboard.writeText(snap.code);
@@ -107258,12 +107501,13 @@ function App() {
 						children: snap.code
 					})]
 				}),
-				snap.phase === "lobby" && snap.czList.length > 0 && !snap.czOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				false && snap.phase === "lobby" && snap.czList.length > 0 && !snap.czOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					onClick: () => eng?.openCz(),
 					className: "font-display cursor-pointer pointer-events-auto",
 					style: { position: "fixed", top: 124, left: "50%", transform: "translateX(-50%)", zIndex: 30, padding: "9px 22px", borderRadius: 12, background: "#e879f9", color: "#020617", fontWeight: 900, fontSize: 14, border: "none", boxShadow: "0 8px 20px rgba(0,0,0,.5)" },
 					children: "🎨 CUSTOMIZE (V)"
 				}),
+				snap.screen === "game" && snap.phase === "lobby" && !snap.czOpen && lobbyScreen(),
 				snap.czOpen && (() => {
 					const cs = snap.czList[snap.czK] || snap.czList[0];
 					if (!cs) return null;
@@ -107384,7 +107628,7 @@ function App() {
 								]
 							});
 						})(),
-						snap.phase === "lobby" && snap.players.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						false && snap.phase === "lobby" && snap.players.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "fixed left-3 top-20 z-30 w-60 bg-slate-950/85 border border-white/15 rounded-xl p-2 text-xs",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 								className: "font-bold text-amber-200 px-1 pb-1",
@@ -107401,7 +107645,7 @@ function App() {
 								}, i);
 							})]
 						}),
-						snap.phase === "lobby" && snap.isHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						false && snap.phase === "lobby" && snap.isHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "fixed right-3 top-20 z-30",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: () => setRulesOpen(!rulesOpen),
@@ -107409,7 +107653,7 @@ function App() {
 								children: rulesOpen ? "Close Rules" : "⚙ Host Rules"
 							}), rulesOpen && renderRules(snap, () => setRulesOpen(false))]
 						}),
-						snap.phase === "lobby" && snap.isHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						false && snap.phase === "lobby" && snap.isHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "mt-2 flex flex-wrap gap-1.5",
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
